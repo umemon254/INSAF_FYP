@@ -7,8 +7,7 @@ function stars(rating: number) {
   return '★'.repeat(rounded) + '☆'.repeat(5 - rounded)
 }
 
-// Average rating and all reviews of one lawyer.
-// Used on the lawyer profile page and the Reviews tab of the lawyer dashboard.
+
 export default function ReviewList({ lawyerId }: { lawyerId: string }) {
   const [reviews, setReviews] = useState<any[] | null>(null)
   const [msg, setMsg] = useState('')

@@ -83,8 +83,6 @@ export function NotificationList({ onRead }: { onRead?: () => void }) {
   )
 }
 
-// The bell with a red count. The count is unread notifications plus today's reminders,
-// and it refreshes every minute so new requests show up without reloading the page.
 export default function NotificationBell() {
   const [count, setCount] = useState(0)
   const [open, setOpen] = useState(false)
@@ -92,41 +90,135 @@ export default function NotificationBell() {
 
   async function loadCount() {
     const [n, r] = await Promise.all([
-      supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('is_read', false),
+      supabase
+        .from('notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('is_read', false),
+
       upcomingAppointments(),
     ])
+
+    if (n.error) {
+      console.error('Notification count error:', n.error.message)
+    }
+
     setCount((n.count ?? 0) + (r.data?.length ?? 0))
   }
 
   useEffect(() => {
     loadCount()
+
     const timer = setInterval(loadCount, 60 * 1000)
 
-    // close the list when the user clicks outside it
     const close = (e: MouseEvent) => {
-      if (!boxRef.current?.contains(e.target as Node)) setOpen(false)
+      if (!boxRef.current?.contains(e.target as Node)) {
+        setOpen(false)
+      }
     }
+
     document.addEventListener('click', close)
-    return () => { clearInterval(timer); document.removeEventListener('click', close) }
+
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('click', close)
+    }
   }, [])
 
   return (
     <div className="nt-bell" ref={boxRef}>
-      <button type="button" aria-label="Notifications" onClick={() => setOpen(!open)}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 0 1-3.4 0" />
+      <button
+        type="button"
+        className="nt-bell-button"
+        aria-label={`Notifications${count > 0 ? `, ${count} unread` : ''}`}
+        aria-expanded={open}
+        onClick={() => setOpen(prev => !prev)}
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          width="25"
+          height="25"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M10 21h4" />
         </svg>
-        {count > 0 && <span className="nt-count">{count > 9 ? '9+' : count}</span>}
+
+        {count > 0 && (
+          <span className="nt-count">
+            {count > 9 ? '9+' : count}
+          </span>
+        )}
       </button>
+
       {open && (
         <div className="nt-drop">
           <div className="nt-drop-head">
             <b>Notifications</b>
             <Link href="/dashboard/notifications">See all</Link>
           </div>
+
           <NotificationList onRead={loadCount} />
         </div>
       )}
     </div>
   )
 }
+
+
+
+
+
+
+// The bell with a red count. The count is unread notifications plus today's reminders,
+// and it refreshes every minute so new requests show up without reloading the page.
+// export default function NotificationBell() {
+//   const [count, setCount] = useState(0)
+//   const [open, setOpen] = useState(false)
+//   const boxRef = useRef<HTMLDivElement>(null)
+
+//   async function loadCount() {
+//     const [n, r] = await Promise.all([
+//       supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('is_read', false),
+//       upcomingAppointments(),
+//     ])
+//     setCount((n.count ?? 0) + (r.data?.length ?? 0))
+//   }
+
+//   useEffect(() => {
+//     loadCount()
+//     const timer = setInterval(loadCount, 60 * 1000)
+
+//     // close the list when the user clicks outside it
+//     const close = (e: MouseEvent) => {
+//       if (!boxRef.current?.contains(e.target as Node)) setOpen(false)
+//     }
+//     document.addEventListener('click', close)
+//     return () => { clearInterval(timer); document.removeEventListener('click', close) }
+//   }, [])
+
+//   return (
+//     <div className="nt-bell" ref={boxRef}>
+//       <button type="button" aria-label="Notifications" onClick={() => setOpen(!open)}>
+//         <svg viewBox="0 0 24 24" aria-hidden="true">
+//           <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 0 1-3.4 0" />
+//         </svg>
+//         {count > 0 && <span className="nt-count">{count > 9 ? '9+' : count}</span>}
+//       </button>
+//       {open && (
+//         <div className="nt-drop">
+//           <div className="nt-drop-head">
+//             <b>Notifications</b>
+//             <Link href="/dashboard/notifications">See all</Link>
+//           </div>
+//           <NotificationList onRead={loadCount} />
+//         </div>
+//       )}
+//     </div>
+//   )
+// }

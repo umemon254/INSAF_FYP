@@ -625,3 +625,93 @@ html[data-theme=dark] img { filter: invert(1) hue-rotate(180deg); }
 .appt-details small { display: block; font-size: 12px; font-weight: 600; color: #6b7587; text-transform: uppercase; margin-bottom: 2px; }
 .book-rules { margin: 4px 0 0; padding: 12px 12px 12px 30px; background: #f7f9fc; border-radius: 10px; font-size: 13px; color: #4a5568; }
 .book-rules li { margin: 3px 0; }
+
+
+
+/* Notification bell container */
+.nt-bell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  z-index: 1000;
+}
+
+/* Visible bell button */
+.nt-bell-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #244477;
+  cursor: pointer;
+  visibility: visible;
+  opacity: 1;
+}
+
+.nt-bell-button:hover {
+  background: #edf2fa;
+}
+
+.nt-bell-button svg {
+  display: block;
+  width: 25px;
+  height: 25px;
+  stroke: currentColor;
+  fill: none;
+  visibility: visible;
+  opacity: 1;
+}
+
+/* Red unread count */
+.nt-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20px;
+  background: #e53935;
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+/* Notification dropdown */
+.nt-drop {
+  position: absolute;
+  top: 48px;
+  right: 0;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  max-height: 420px;
+  overflow-y: auto;
+  background: white;
+  border: 1px solid #e2e6ed;
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.15);
+  z-index: 2000;
+}
+
+.nt-drop-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px;
+  background: white;
+  border-bottom: 1px solid #e5e7eb;
+}

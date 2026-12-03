@@ -3,12 +3,13 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import AppointmentPopup from '../../AppointmentPopup'
+import ReviewList from '../../ReviewList'
 import { supabase, pic, onlyDigits, logoutAndRedirect, QUALIFICATIONS, LICENSE_LEVELS, splitChoice, showDateTime, fileError } from '@/lib/supabase'
 
 const SPECS = ['Criminal', 'Family', 'Property', 'Cybercrime', 'Corporate']
 
 // sidebar items that are not built yet, they show a "Soon" tag
-const SOON_ITEMS = ['My Clients', 'My Cases', 'Messages', 'Video Consultations', 'AI Legal Assistant', 'Documents', 'Reviews']
+const SOON_ITEMS = ['My Clients', 'My Cases', 'Messages', 'Video Consultations', 'AI Legal Assistant', 'Documents']
 
 // numbers from the reference dashboard that need tables we don't have yet
 const SOON_STATS = ['Active cases', 'Total clients']
@@ -26,7 +27,7 @@ export default function LawyerDashboard() {
   const [services, setServices] = useState('')
   const [photo, setPhoto] = useState<File | null>(null)
   const [msg, setMsg] = useState('')
-  const [tab, setTab] = useState('dashboard')   // 'dashboard', 'appointments' or 'profile'
+  const [tab, setTab] = useState('dashboard')   // 'dashboard', 'appointments', 'reviews' or 'profile'
   const [menu, setMenu] = useState(false)       // sidebar open on phones
   const [appts, setAppts] = useState<any[]>([])
   const [clients, setClients] = useState<Record<string, any>>({})   // user id -> { full_name, email }
@@ -156,6 +157,7 @@ export default function LawyerDashboard() {
         <div className="side-links">
           <button className={tab === 'dashboard' ? 'on' : ''} onClick={() => { setTab('dashboard'); setMenu(false) }}>Dashboard</button>
           <button className={tab === 'appointments' ? 'on' : ''} onClick={() => { setTab('appointments'); setMenu(false) }}>Appointments</button>
+          <button className={tab === 'reviews' ? 'on' : ''} onClick={() => { setTab('reviews'); setMenu(false) }}>Reviews</button>
           {SOON_ITEMS.map(item => (
             <button key={item} disabled className="side-soon">{item} <span className="lp-soon">Soon</span></button>
           ))}
@@ -232,6 +234,16 @@ export default function LawyerDashboard() {
               <p>All requests from users, oldest date first. Accept or reject new ones, and mark accepted ones as completed after the meeting.</p>
               {apptMsg && <p className="ld-msg">{apptMsg}</p>}
               {appts.length ? appts.map(apptRow) : <p className="ldb-empty">No appointment requests yet.</p>}
+            </section>
+          </>
+        )}
+
+        {tab === 'reviews' && (
+          <>
+            <h1>Reviews</h1>
+            <section className="ld-card">
+              <p>Ratings from your clients. A client can rate you after you mark their appointment as completed.</p>
+              <ReviewList lawyerId={me.user_id} />
             </section>
           </>
         )}

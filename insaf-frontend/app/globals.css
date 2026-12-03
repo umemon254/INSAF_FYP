@@ -726,3 +726,16 @@ html[data-theme=dark] img { filter: invert(1) hue-rotate(180deg); }
   background: #eef2f9; color: #b3261e; font-size: 20px; line-height: 1;
 }
 .file-box .file-x:hover { background: #fdecea; }
+/* ---- reviews and ratings ---- */
+.rv-stars { color: #f0a030; letter-spacing: 2px; }
+.rv-average { margin: 0 0 8px; font-size: 18px; }
+.rv-item { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.rv-item:last-child { border-bottom: 0; }
+.rv-item b { margin-left: 10px; }
+.rv-item small { margin-left: 10px; color: #6b7587; }
+.rv-item p { margin: 6px 0 0; color: #444; }
+.rv-form { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.modal .rv-pick button { margin: 0; padding: 0 2px; background: none; color: #ccd3df; font-size: 32px; line-height: 1; }
+.modal .rv-pick button:hover { background: none; }
+.modal .rv-pick button.on { color: #f0a030; }
+.rv-form textarea { display: block; width: 100%; min-height: 80px; margin-top: 10px; padding: 10px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 8px; font: inherit; }

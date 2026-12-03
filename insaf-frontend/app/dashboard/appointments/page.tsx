@@ -10,6 +10,11 @@ export default function MyAppointments() {
   const [lawyerNames, setLawyerNames] = useState<Record<string, string>>({})
   const [msg, setMsg] = useState('')
   const [open, setOpen] = useState<any>(null)   // appointment shown in the popup
+  const [reviewed, setReviewed] = useState<number[]>([])   // ids of appointments this user already reviewed
+  const [rating, setRating] = useState(0)
+  const [comment, setComment] = useState('')
+  const [reviewMsg, setReviewMsg] = useState('')
+  const [busy, setBusy] = useState(false)
 
   async function load() {
     const { data } = await supabase.auth.getUser()
@@ -18,6 +23,9 @@ export default function MyAppointments() {
       .eq('user_id', data.user.id).order('appointment_at', { ascending: false })
     if (r.error) return setMsg(r.error.message)
     setList(r.data)
+
+    const rv = await supabase.from('reviews').select('appointment_id').eq('user_id', data.user.id)
+    setReviewed(rv.data?.map(x => x.appointment_id) ?? [])
 
     // appointments only keep the lawyer id, so get their names from the directory
     const ids = [...new Set(r.data.map(a => a.lawyer_id))]
@@ -29,6 +37,30 @@ export default function MyAppointments() {
   }
 
   useEffect(() => { load() }, [])
+
+  function openPopup(a: any) {
+    setOpen(a); setRating(0); setComment(''); setReviewMsg('')
+  }
+
+  // a review is allowed once, after the lawyer marked the appointment as completed (SRS 4.8)
+  const canReview = (a: any) => a.status === 'completed' && !reviewed.includes(a.id)
+
+  async function sendReview() {
+    if (!rating) return setReviewMsg('Pick 1 to 5 stars.')
+    setBusy(true)
+    const r = await supabase.from('reviews').insert({
+      appointment_id: open.id,
+      user_id: open.user_id,
+      lawyer_id: open.lawyer_id,
+      rating,
+      comment: comment.trim() || null,
+    })
+    setBusy(false)
+    if (r.error?.code === '23505') return setReviewMsg('You have already reviewed this appointment.')
+    if (r.error) return setReviewMsg(r.error.message)
+    setReviewed([...reviewed, open.id])
+    setReviewMsg("Thank you. Your review is now on the lawyer's profile.")
+  }
 
   async function cancel(id: number) {
     if (!confirm('Cancel this appointment?')) return
@@ -52,7 +84,7 @@ export default function MyAppointments() {
 
       <div className="appt-list">
         {list?.map(a => (
-          <div key={a.id} className="appt-row" onClick={() => setOpen(a)}>
+          <div key={a.id} className="appt-row" onClick={() => openPopup(a)}>
             <div>
               {/* a lawyer missing from the directory was removed or blocked by the admin */}
               <b>{lawyerNames[a.lawyer_id] ? `Adv. ${lawyerNames[a.lawyer_id]}` : 'Lawyer no longer listed'}</b>
@@ -61,6 +93,8 @@ export default function MyAppointments() {
             </div>
             <div className="appt-side">
               <span className={`appt-status ${a.status}`}>{a.status}</span>
+              {/* clicking the row opens the popup, where the review form is */}
+              {canReview(a) && <button className="ghost">Rate lawyer</button>}
               {(a.status === 'pending' || a.status === 'accepted') && (
                 <button className="ghost" onClick={e => { e.stopPropagation(); cancel(a.id) }}>Cancel</button>
               )}
@@ -75,6 +109,20 @@ export default function MyAppointments() {
           {(open.status === 'pending' || open.status === 'accepted') && (
             <button className="danger" onClick={() => cancel(open.id)}>Cancel appointment</button>
           )}
+          {canReview(open) && (
+            <div className="rv-form">
+              <p className="ld-label">Rate this lawyer</p>
+              <div className="rv-pick">
+                {[1, 2, 3, 4, 5].map(n => (
+                  <button key={n} className={n <= rating ? 'on' : ''} aria-label={`${n} stars`} onClick={() => setRating(n)}>★</button>
+                ))}
+              </div>
+              <textarea placeholder="Write a short review (optional)" maxLength={500} value={comment}
+                onChange={e => setComment(e.target.value)} />
+              <button onClick={sendReview} disabled={busy}>{busy ? 'Sending...' : 'Send review'}</button>
+            </div>
+          )}
+          {reviewMsg && <p className={reviewMsg.startsWith('Thank you') ? 'ld-msg ok' : 'ld-msg'}>{reviewMsg}</p>}
         </AppointmentPopup>
       )}
     </div>

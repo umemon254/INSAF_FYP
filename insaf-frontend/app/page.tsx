@@ -30,6 +30,9 @@ type Lawyer = {
 const searchWords = (text: string) =>
   text.toLowerCase().split(/[^a-z]+/).filter(w => w.length > 2 && w !== 'lawyer')
 
+// star text for a rating, for example 4.4 -> ★★★★☆
+const stars = (rating: number) => '★'.repeat(Math.round(rating)) + '☆'.repeat(5 - Math.round(rating))
+
 const STEPS = [
   { title: 'Create a free account', text: 'Sign up with your email in under a minute.' },
   { title: 'Find the right lawyer', text: 'Look for a verified lawyer who handles your kind of case.' },
@@ -40,6 +43,7 @@ export default function LandingPage() {
   const [loggedIn, setLoggedIn] = useState(false)
   const [search, setSearch] = useState('')
   const [lawyers, setLawyers] = useState<Lawyer[]>([])
+  const [ratings, setRatings] = useState<Record<string, number[]>>({})   // lawyer id -> all their star ratings
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
@@ -55,6 +59,15 @@ export default function LandingPage() {
       // approved lawyers have a row in lawyer_directory. They get their own dashboard, not this user page.
       if ((l.data ?? []).some(x => x.user_id === user.id)) return window.location.replace('/lawyer/dashboard')
       setLawyers(l.data ?? [])
+
+      // every review's rating, grouped by lawyer, to show the average stars on each card
+      const rv = await supabase.from('reviews').select('lawyer_id, rating')
+      const byLawyer: Record<string, number[]> = {}
+      rv.data?.forEach(r => {
+        if (!byLawyer[r.lawyer_id]) byLawyer[r.lawyer_id] = []
+        byLawyer[r.lawyer_id].push(r.rating)
+      })
+      setRatings(byLawyer)
     })
   }, [])
 
@@ -141,7 +154,10 @@ export default function LandingPage() {
                 <h3 className="lp-results-title">Verified lawyers ({foundLawyers.length})</h3>
                 {foundLawyers.length === 0 && <p className="lp-result-note">No verified lawyer found for this search yet.</p>}
                 <div className="lp-lawyers">
-                  {foundLawyers.map(l => (
+                  {foundLawyers.map(l => {
+                    const list = ratings[l.user_id] ?? []
+                    const average = list.reduce((sum, r) => sum + r, 0) / (list.length || 1)
+                    return (
                     <Link key={l.user_id} href={`/lawyer/${l.user_id}`} className="lp-lawyer">
                       {l.picture_path
                         ? <img src={pic(l.picture_path)} alt="" />
@@ -149,11 +165,15 @@ export default function LandingPage() {
                       <b>{l.full_name}</b>
                       {l.license_level && <small>{l.license_level}</small>}
                       {l.experience_years != null && <small>{l.experience_years} years experience</small>}
+                      {list.length
+                        ? <small><span className="rv-stars">{stars(average)}</span> {average.toFixed(1)} ({list.length})</small>
+                        : <small>No reviews yet</small>}
                       <div className="lp-tags">{l.specializations.map(s => <span key={s}>{s}</span>)}</div>
                       {l.services && <p>{l.services}</p>}
                       <span className="lp-view">View profile &rarr;</span>
                     </Link>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
             )}

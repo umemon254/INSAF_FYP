@@ -58,7 +58,7 @@ export default function LawyerDashboard() {
     // name and email of the users who booked (allowed by the "lawyer sees own clients" rule)
     const ids = [...new Set(r.data.map(a => a.user_id))]
     if (!ids.length) return
-    const p = await supabase.from('profiles').select('id, full_name, email').in('id', ids)
+    const p = await supabase.from('profiles').select('id, full_name, email, picture_path').in('id', ids)
     const found: Record<string, any> = {}
     p.data?.forEach(c => { found[c.id] = c })
     setClients(found)
@@ -128,10 +128,15 @@ export default function LawyerDashboard() {
     const client = clients[a.user_id]
     return (
       <div key={a.id} className="appt-row" onClick={() => setOpen(a)}>
-        <div>
+        <div className="appt-client">
+          {client?.picture_path
+            ? <img src={pic(client.picture_path)} alt="" className="avatar" />
+            : <span className="avatar">{(client?.full_name || 'C')[0].toUpperCase()}</span>}
+          <div>
           <b>{client?.full_name || client?.email || 'Client'}</b>
           <small>{showDateTime(a.appointment_at)} · {a.consultation_type}{client ? ` · ${client.email}` : ''}</small>
           <p>{a.reason}</p>
+          </div>
         </div>
         <div className="appt-side">
           <span className={`appt-status ${a.status}`}>{a.status}</span>

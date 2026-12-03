@@ -407,6 +407,8 @@ body > div.auth { width: min(440px, calc(100% - 32px)); margin: 10vh auto 40px; 
 .lp-drop > .lp-user { display: flex; align-items: center; gap: 8px; width: auto; margin: 0; padding: 6px 14px 6px 6px; background: #eef2f9; color: var(--blue); border-radius: 30px; font-size: 15px; }
 .lp-drop > .lp-user:hover { background: #dde5f3; }
 .lp-user .avatar { width: 32px; height: 32px; font-size: 14px; }
+img.avatar { object-fit: cover; }   /* profile pictures fill the circle */
+.appt-client { display: flex; gap: 12px; align-items: flex-start; }   /* client picture next to the appointment */
 .lp-drop-right { left: auto; right: 0; width: 220px; top: 50px; }
 .lp-drop-list a { cursor: pointer; }
 
@@ -715,3 +717,12 @@ html[data-theme=dark] img { filter: invert(1) hue-rotate(180deg); }
   background: white;
   border-bottom: 1px solid #e5e7eb;
 }
+
+.file-box { display: block; position: relative; }
+.file-box input { padding-right: 48px; }
+.file-box .file-x {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  width: 30px; height: 30px; margin: 0; padding: 0; border-radius: 50%;
+  background: #eef2f9; color: #b3261e; font-size: 20px; line-height: 1;
+}
+.file-box .file-x:hover { background: #fdecea; }

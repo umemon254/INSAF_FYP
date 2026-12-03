@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { supabase, logoutAndRedirect } from '@/lib/supabase'
+import { supabase, logoutAndRedirect, pic } from '@/lib/supabase'
 import NotificationBell from './Notifications'
 
 export const LAWYER_TYPES = [
@@ -24,29 +24,39 @@ const COMPLAINT_OPTIONS = ['Lodge a new complaint', 'Track previous complaint', 
 export default function Navbar({ onPickType }: { onPickType?: (type: string) => void }) {
   const [loggedIn, setLoggedIn] = useState(false)
   const [name, setName] = useState('')
+  const [picture, setPicture] = useState('')
   const [isLawyer, setIsLawyer] = useState(false)
   const [menu, setMenu] = useState('')          // which dropdown is open
   const navRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data }) => {
-      const user = data.session?.user
-      setLoggedIn(!!user)
-      if (!user) return
-      const [p, l] = await Promise.all([
-        supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
-        supabase.from('lawyer_directory').select('user_id').eq('user_id', user.id).maybeSingle(),
-      ])
-      setName(p.data?.full_name || user.email || '')
-      setIsLawyer(!!l.data)
-    })
+    // load the user's name and picture (also again after they save in Settings)
+    function loadUser() {
+      supabase.auth.getSession().then(async ({ data }) => {
+        const user = data.session?.user
+        setLoggedIn(!!user)
+        if (!user) return
+        const [p, l] = await Promise.all([
+          supabase.from('profiles').select('full_name, picture_path').eq('id', user.id).maybeSingle(),
+          supabase.from('lawyer_directory').select('user_id').eq('user_id', user.id).maybeSingle(),
+        ])
+        setName(p.data?.full_name || user.email || '')
+        setPicture(p.data?.picture_path || '')
+        setIsLawyer(!!l.data)
+      })
+    }
+    loadUser()
+    window.addEventListener('profile-updated', loadUser)   // sent by the Settings page after saving
 
     // close the open dropdown when the user clicks anywhere outside the bar
     const close = (e: MouseEvent) => {
       if (!navRef.current?.contains(e.target as Node)) setMenu('')
     }
     document.addEventListener('click', close)
-    return () => document.removeEventListener('click', close)
+    return () => {
+      document.removeEventListener('click', close)
+      window.removeEventListener('profile-updated', loadUser)
+    }
   }, [])
 
   const toggle = (name: string) => setMenu(menu === name ? '' : name)
@@ -98,7 +108,10 @@ export default function Navbar({ onPickType }: { onPickType?: (type: string) => 
           {loggedIn ? (
             <div className="lp-drop">
               <button type="button" className="lp-user" onClick={() => toggle('user')}>
-                <span className="avatar">{name[0]?.toUpperCase()}</span>{name} ▾
+                {picture
+                  ? <img src={pic(picture)} alt="" className="avatar" />
+                  : <span className="avatar">{name[0]?.toUpperCase()}</span>}
+                {name} ▾
               </button>
               {menu === 'user' && (
                 <div className="lp-drop-list lp-drop-right">

@@ -46,7 +46,7 @@ export default function Admin() {
       if (d) { x.phone = d.phone; x.specializations = d.specializations; x.picture_path = d.picture_path }
     }
     setApps(list)
-    setUsers((await supabase.from('profiles').select('id, email, full_name')).data ?? [])
+    setUsers((await supabase.from('profiles').select('id, email, full_name, picture_path')).data ?? [])
 
     // user CNIC files are private, so make 10 minute links for front and back
     const cnicList = (await supabase.from('user_verifications').select('*').order('created_at', { ascending: false })).data ?? []
@@ -303,6 +303,7 @@ export default function Admin() {
           const u = users.find(x => x.id === v.user_id)
           return (
             <div key={v.user_id} className="row">
+              {u?.picture_path ? <img src={pic(u.picture_path)} alt="" /> : <div className="avatar">{u?.full_name?.[0]}</div>}
               <div className="grow">
                 <b>{u?.full_name || '-'}</b> <span className={`badge ${v.status}`}>{v.status}</span><br />
                 {u?.email}<br />
@@ -322,6 +323,7 @@ export default function Admin() {
 
         {tab === 'users' && users.map(u => (
           <div key={u.id} className="row">
+            {u.picture_path ? <img src={pic(u.picture_path)} alt="" /> : <div className="avatar">{u.full_name?.[0]}</div>}
             <div className="grow"><b>{u.full_name || '-'}</b><br />{u.email}</div>
           </div>
         ))}

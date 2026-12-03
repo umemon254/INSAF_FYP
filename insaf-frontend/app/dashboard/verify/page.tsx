@@ -1,7 +1,21 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { supabase, fmtCnic, fileError, onlyDigits } from '@/lib/supabase'
+
+// File input with a small x button to remove the chosen file.
+function FileBox({ accept, file, onPick }: { accept: string, file: File | null, onPick: (f: File | null) => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  return (
+    <span className="file-box">
+      <input ref={ref} type="file" accept={accept} onChange={e => onPick(e.target.files?.[0] ?? null)} />
+      {file && (
+        <button type="button" className="file-x" title="Remove file"
+          onClick={e => { e.preventDefault(); if (ref.current) ref.current.value = ''; onPick(null) }}>×</button>
+      )}
+    </span>
+  )
+}
 
 // Users upload their CNIC front and back once, with their phone and city. The admin
 // checks it, and after approval they can book appointments.
@@ -13,6 +27,7 @@ export default function VerifyCnic() {
   const [city, setCity] = useState('')
   const [front, setFront] = useState<File | null>(null)
   const [back, setBack] = useState<File | null>(null)
+  const [photo, setPhoto] = useState<File | null>(null)   // optional profile picture
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -31,7 +46,7 @@ export default function VerifyCnic() {
     if (!/^\d{11}$/.test(phone)) return setMsg('Phone number must be exactly 11 digits.')
     if (city.trim().length < 2) return setMsg('Enter your city.')
     if (!front || !back) return setMsg('Upload both sides of your CNIC.')
-    const bad = fileError(front) || fileError(back)
+    const bad = fileError(front) || fileError(back) || (photo && fileError(photo, false))
     if (bad) return setMsg(bad)
 
     setBusy(true); setMsg('')
@@ -49,6 +64,14 @@ export default function VerifyCnic() {
     setBusy(false)
     if (r.error?.code === '23505') return setMsg('This CNIC is already used by another account.')
     if (r.error) return setMsg(r.error.message)
+
+    // the picture is optional: save it to the profile only if the user picked one
+    if (photo) {
+      const picPath = `${userId}/${Date.now()}-profile`
+      const up = await supabase.storage.from('lawyer-pictures').upload(picPath, photo)
+      const p = up.error ? up : await supabase.from('profiles').update({ picture_path: picPath }).eq('id', userId)
+      if (p.error) alert('Your CNIC was sent, but the picture was not saved: ' + p.error.message + '. You can add it in Settings.')
+    }
     setRow(r.data)
   }
 
@@ -83,10 +106,13 @@ export default function VerifyCnic() {
             <input placeholder="For example Karachi" maxLength={50} value={city} onChange={e => setCity(e.target.value)} />
           </label>
           <label>CNIC front (picture or PDF)
-            <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setFront(e.target.files?.[0] ?? null)} />
+            <FileBox accept="image/jpeg,image/png,image/webp,application/pdf" file={front} onPick={setFront} />
           </label>
           <label>CNIC back (picture or PDF)
-            <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setBack(e.target.files?.[0] ?? null)} />
+            <FileBox accept="image/jpeg,image/png,image/webp,application/pdf" file={back} onPick={setBack} />
+          </label>
+          <label className="ld-full">Profile picture (optional)
+            <FileBox accept="image/jpeg,image/png,image/webp" file={photo} onPick={setPhoto} />
           </label>
           {msg && <p className="ld-msg ld-full">{msg}</p>}
           <div className="ld-actions ld-full">

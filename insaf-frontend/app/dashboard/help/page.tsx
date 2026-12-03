@@ -4,7 +4,7 @@ const FAQS = [
   ['Are the lawyers verified?', 'Yes. A lawyer is listed only after our admin team checks their Bar Council details and CNIC.'],
   ['I am a lawyer. How do I join?', 'Click "Join as a lawyer", fill in your details and upload your documents. The admin reviews them and you get an email when you are approved or rejected.'],
   ['My lawyer application was rejected. What now?', 'The email tells you the reason. Fix the details and apply again from "Join as a lawyer".'],
-  ['How do I change my name?', 'Email the admin from the email you signed up with. You can find the address in Settings and below.'],
+  ['How do I change my name or picture?', 'Open Settings, change your name or add a picture, and click Save profile. The picture is optional. Lawyers: email the admin to change your name.'],
   ['I forgot my password.', 'Click "Forgot password?" on the login page. We send a code to your email, then you can set a new password.'],
   ['How do I book an appointment?', 'First verify your CNIC once from "Verify CNIC" in your menu. After the admin approves it, open a lawyer\'s profile and click "Book appointment". Fill in the date, time, type, case type, phone and a short reason, and add evidence files if you have them. The lawyer accepts or rejects it, and you can see the status in "My appointments" in your menu.'],
   ['Can I lodge a complaint?', 'Not yet. Complaints and the AI legal assistant are coming soon.'],

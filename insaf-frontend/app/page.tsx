@@ -169,7 +169,7 @@ export default function LandingPage() {
                         ? <small><span className="rv-stars">{stars(average)}</span> {average.toFixed(1)} ({list.length})</small>
                         : <small>No reviews yet</small>}
                       <div className="lp-tags">{l.specializations.map(s => <span key={s}>{s}</span>)}</div>
-                      {l.services && <p>{l.services}</p>}
+                      {l.services && <p>Services: {l.services.split(',').map(s => s.trim()).filter(Boolean).join(', ')}</p>}
                       <span className="lp-view">View profile &rarr;</span>
                     </Link>
                     )

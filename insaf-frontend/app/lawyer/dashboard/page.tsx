@@ -4,9 +4,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import AppointmentPopup from '../../AppointmentPopup'
 import ReviewList from '../../ReviewList'
-import { supabase, pic, onlyDigits, logoutAndRedirect, QUALIFICATIONS, LICENSE_LEVELS, splitChoice, showDateTime, fileError } from '@/lib/supabase'
-
-const SPECS = ['Criminal', 'Family', 'Property', 'Cybercrime', 'Corporate']
+import { supabase, pic, onlyDigits, logoutAndRedirect, QUALIFICATIONS, LICENSE_LEVELS, splitChoice, showDateTime, fileError, SPECIALIZATIONS } from '@/lib/supabase'
 
 // sidebar items that are not built yet, they show a "Soon" tag
 const SOON_ITEMS = ['My Clients', 'My Cases', 'Messages', 'Video Consultations', 'AI Legal Assistant', 'Documents']
@@ -294,7 +292,7 @@ export default function LawyerDashboard() {
 
             <p className="ld-label">Specializations</p>
             <div className="ld-chips">
-              {SPECS.map(s => (
+              {SPECIALIZATIONS.map(s => (
                 <label key={s}>
                   <input type="checkbox" checked={specs.includes(s)}
                     onChange={e => setSpecs(e.target.checked ? [...specs, s] : specs.filter(x => x !== s))} />{s}

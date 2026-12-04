@@ -1,14 +1,11 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { supabase, logoutAndRedirect, pic } from '@/lib/supabase'
+import { supabase, logoutAndRedirect, pic, SPECIALIZATIONS } from '@/lib/supabase'
 import NotificationBell from './Notifications'
 
-export const LAWYER_TYPES = [
-  'Estate Planning Lawyer', 'Personal Injury Lawyer', 'Family Lawyer', 'Immigration Lawyer',
-  'Employment Lawyer', 'Civil Rights Lawyer', 'Criminal Defense Lawyer', 'Tax Lawyer',
-  'Real Estate Lawyer', 'Intellectual Property (IP) Lawyer', 'Corporate Lawyer',
-]
+// "Family" -> "Family Lawyer" for the Lawyers menu and Areas of law
+export const LAWYER_TYPES = SPECIALIZATIONS.map(s => `${s} Lawyer`)
 
 const SERVICES = [
   ['/#ai', 'Ask the AI legal assistant'],

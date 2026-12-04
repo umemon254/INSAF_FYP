@@ -37,7 +37,15 @@ export const splitChoice = (value: string | null, options: string[]) =>
 // appointment helpers, used on the lawyer profile, My appointments and the lawyer dashboard
 export const CONSULTATION_TYPES = ['In-person', 'Phone call']
 
-export const CASE_TYPES = ['Criminal', 'Family', 'Property', 'Cybercrime', 'Corporate', 'Other']
+// The one list of lawyer specializations, used everywhere (home page, apply form,
+// lawyer dashboard, admin chart and booking). Same names as "Areas of law".
+export const SPECIALIZATIONS = [
+  'Estate Planning', 'Personal Injury', 'Family', 'Immigration',
+  'Employment', 'Civil Rights', 'Criminal Defense', 'Tax',
+  'Real Estate', 'Intellectual Property (IP)', 'Corporate',
+]
+
+export const CASE_TYPES = [...SPECIALIZATIONS, 'Other']
 
 // Uploads: JPG, PNG or WEBP pictures (and PDF where pdfOk), at most 5 MB.
 // Some browsers call a JPG "image/jpg", so both names are allowed.

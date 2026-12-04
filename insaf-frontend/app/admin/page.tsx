@@ -1,8 +1,7 @@
-
 'use client'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabase, pic, logoutAndRedirect } from '@/lib/supabase'
+import { supabase, pic, logoutAndRedirect, SPECIALIZATIONS } from '@/lib/supabase'
 
 const apiBase = () =>
   window.location.hostname.endsWith('devtunnels.ms')
@@ -14,7 +13,6 @@ const apiBase = () =>
 const items = [['dashboard', 'Dashboard'], ['pending', 'Lawyer Requests'], ['approved', 'Approved'],
                ['rejected', 'Rejected'], ['blocked', 'Blocked'], ['cnic', 'User CNIC'], ['users', 'Users']]
 
-const SPECS = ['Criminal', 'Family', 'Property', 'Cybercrime', 'Corporate']
 const STATUS_COLORS = [['pending', '#f0a030'], ['approved', '#2e9e5b'], ['rejected', '#d9534f'], ['blocked', '#78909c']]
 
 export default function Admin() {
@@ -176,7 +174,7 @@ export default function Admin() {
 
   // how many approved lawyers handle each specialization
   const approved = apps.filter(a => a.status === 'approved')
-  const specCounts: [string, number][] = SPECS.map(s => [s, approved.filter(a => (a.specializations ?? []).includes(s)).length])
+  const specCounts: [string, number][] = SPECIALIZATIONS.map(s => [s, approved.filter(a => (a.specializations ?? []).includes(s)).length])
   const specMax = Math.max(...specCounts.map(c => c[1]), 1)
 
   return (

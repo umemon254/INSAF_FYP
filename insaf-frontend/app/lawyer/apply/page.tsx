@@ -1,9 +1,8 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { supabase, onlyDigits, fmtCnic, cleanName, nameOk, QUALIFICATIONS, LICENSE_LEVELS, splitChoice, fileError } from '@/lib/supabase'
+import { supabase, onlyDigits, fmtCnic, cleanName, nameOk, QUALIFICATIONS, LICENSE_LEVELS, splitChoice, fileError, SPECIALIZATIONS } from '@/lib/supabase'
 
-const SPECS = ['Criminal', 'Family', 'Property', 'Cybercrime', 'Corporate']
 const PROVINCES = ['Punjab', 'Sindh', 'Khyber Pakhtunkhwa', 'Balochistan', 'Islamabad', 'Gilgit-Baltistan']
 
 export default function Apply() {
@@ -200,7 +199,7 @@ export default function Apply() {
 
         <h2>3. Specializations</h2>
         <div className="ld-chips">
-          {SPECS.map(s => (
+          {SPECIALIZATIONS.map(s => (
             <label key={s}>
               <input type="checkbox" checked={specs.includes(s)}
                 onChange={e => setSpecs(e.target.checked ? [...specs, s] : specs.filter(x => x !== s))} />{s}

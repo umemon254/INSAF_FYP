@@ -23,6 +23,7 @@ export default function LawyerDashboard() {
   const [licenseOther, setLicenseOther] = useState('')
   const [experience, setExperience] = useState('')
   const [services, setServices] = useState('')
+  const [city, setCity] = useState('')
   const [photo, setPhoto] = useState<File | null>(null)
   const [msg, setMsg] = useState('')
   const [tab, setTab] = useState('dashboard')   // 'dashboard', 'appointments', 'reviews' or 'profile'
@@ -44,6 +45,7 @@ export default function LawyerDashboard() {
       setLicense(l); setLicenseOther(lo)
       setExperience(r.data.experience_years?.toString() ?? '')
       setServices(r.data.services ?? '')
+      setCity(r.data.city ?? '')
       loadAppointments(data.user.id)
     })
   }, [router])
@@ -85,9 +87,11 @@ export default function LawyerDashboard() {
     if (license_level.length < 2) return setMsg('Please specify your professional licensing status.')
     if (experience === '' || Number(experience) > 60) return setMsg('Experience must be between 0 and 60 years.')
     if (services.trim().length < 3) return setMsg('Enter the services you offer.')
+    if (city.trim().length < 2) return setMsg('Enter the city where you practise.')
     const row: any = {
       phone, specializations: specs,
       qualification, license_level, experience_years: Number(experience), services: services.trim(),
+      city: city.trim(),
     }
     if (photo && fileError(photo, false)) return setMsg(fileError(photo, false))
     if (photo) {
@@ -284,6 +288,10 @@ export default function LawyerDashboard() {
               <label className="ld-full">Services
                 <input placeholder="For example bail cases, divorce, property transfer" maxLength={300} value={services}
                   onChange={e => setServices(e.target.value)} />
+              </label>
+              <label className="ld-full">City where you practise
+                <input placeholder="For example Karachi" maxLength={50} value={city}
+                  onChange={e => setCity(e.target.value)} />
               </label>
               <label className="ld-full">New profile picture (optional)
                 <input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setPhoto(e.target.files?.[0] ?? null)} />

@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { supabase, pic } from '@/lib/supabase'
+import { supabase, pic, SPECIALIZATIONS } from '@/lib/supabase'
 import Navbar, { LAWYER_TYPES } from './Navbar'
 
 
@@ -22,7 +22,7 @@ const TYPE_ICONS: Record<string, string> = {
 
 
 type Lawyer = {
-  user_id: string; full_name: string; specializations: string[]; services: string | null
+  user_id: string; full_name: string; specializations: string[]; services: string | null; city: string | null
   picture_path: string | null; experience_years: number | null; license_level: string | null
 }
 
@@ -44,6 +44,9 @@ export default function LandingPage() {
   const [search, setSearch] = useState('')
   const [lawyers, setLawyers] = useState<Lawyer[]>([])
   const [ratings, setRatings] = useState<Record<string, number[]>>({})   // lawyer id -> all their star ratings
+  const [spec, setSpec] = useState('')            // filters: '' means "all"
+  const [city, setCity] = useState('')            // city in small letters
+  const [minRating, setMinRating] = useState(0)
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
@@ -55,7 +58,7 @@ export default function LandingPage() {
       const admin = await supabase.from('admins').select('user_id').eq('user_id', user.id).maybeSingle()
       if (admin.data) return window.location.replace('/admin')
       const l = await supabase.from('lawyer_directory')
-        .select('user_id, full_name, specializations, services, picture_path, experience_years, license_level')
+        .select('user_id, full_name, specializations, services, picture_path, experience_years, license_level, city')
       // approved lawyers have a row in lawyer_directory. They get their own dashboard, not this user page.
       if ((l.data ?? []).some(x => x.user_id === user.id)) return window.location.replace('/lawyer/dashboard')
       setLawyers(l.data ?? [])
@@ -71,12 +74,31 @@ export default function LandingPage() {
     })
   }, [])
 
-  // a lawyer matches if any search word is in their specializations or services
+  // average stars of a lawyer (0 when no reviews yet)
+  const average = (id: string) => {
+    const list = ratings[id] ?? []
+    return list.reduce((sum, r) => sum + r, 0) / (list.length || 1)
+  }
+
+  // every city the lawyers entered, once each (compared in small letters)
+  const cities: string[] = []
+  lawyers.forEach(l => {
+    const c = (l.city ?? '').trim()
+    if (c && !cities.some(x => x.toLowerCase() === c.toLowerCase())) cities.push(c)
+  })
+  cities.sort()
+
+  // a lawyer matches if any search word is in their specializations or services,
+  // and they pass the specialization, city and rating filters
   const words = searchWords(search)
   const foundTypes = LAWYER_TYPES.filter(t => t.toLowerCase().includes(search.trim().toLowerCase()))
-  const foundLawyers = words.length === 0 ? lawyers : lawyers.filter(l => {
+  const foundLawyers = lawyers.filter(l => {
     const text = (l.specializations.join(' ') + ' ' + (l.services ?? '')).toLowerCase()
-    return words.some(w => text.includes(w))
+    if (words.length && !words.some(w => text.includes(w))) return false
+    if (spec && !l.specializations.includes(spec)) return false
+    if (city && (l.city ?? '').trim().toLowerCase() !== city) return false
+    if (minRating && average(l.user_id) < minRating) return false
+    return true
   })
 
   function pickType(type: string) {
@@ -151,12 +173,28 @@ export default function LandingPage() {
             )}
             {loggedIn && (
               <div id="lawyers">
+                <div className="lp-filters">
+                  <select value={spec} onChange={e => setSpec(e.target.value)}>
+                    <option value="">All specializations</option>
+                    {SPECIALIZATIONS.map(s => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                  <select value={city} onChange={e => setCity(e.target.value)}>
+                    <option value="">All cities</option>
+                    {cities.map(c => <option key={c} value={c.toLowerCase()}>{c}</option>)}
+                  </select>
+                  <select value={minRating} onChange={e => setMinRating(Number(e.target.value))}>
+                    <option value={0}>Any rating</option>
+                    <option value={4}>4 stars and up</option>
+                    <option value={3}>3 stars and up</option>
+                    <option value={2}>2 stars and up</option>
+                  </select>
+                </div>
                 <h3 className="lp-results-title">Verified lawyers ({foundLawyers.length})</h3>
                 {foundLawyers.length === 0 && <p className="lp-result-note">No verified lawyer found for this search yet.</p>}
                 <div className="lp-lawyers">
                   {foundLawyers.map(l => {
                     const list = ratings[l.user_id] ?? []
-                    const average = list.reduce((sum, r) => sum + r, 0) / (list.length || 1)
+                    const avg = average(l.user_id)
                     return (
                     <Link key={l.user_id} href={`/lawyer/${l.user_id}`} className="lp-lawyer">
                       {l.picture_path
@@ -164,9 +202,10 @@ export default function LandingPage() {
                         : <span className="avatar">{l.full_name[0]}</span>}
                       <b>{l.full_name}</b>
                       {l.license_level && <small>{l.license_level}</small>}
+                      {l.city && <small>{l.city}</small>}
                       {l.experience_years != null && <small>{l.experience_years} years experience</small>}
                       {list.length
-                        ? <small><span className="rv-stars">{stars(average)}</span> {average.toFixed(1)} ({list.length})</small>
+                        ? <small><span className="rv-stars">{stars(avg)}</span> {avg.toFixed(1)} ({list.length})</small>
                         : <small>No reviews yet</small>}
                       <div className="lp-tags">{l.specializations.map(s => <span key={s}>{s}</span>)}</div>
                       {l.services && <p>Services: {l.services.split(',').map(s => s.trim()).filter(Boolean).join(', ')}</p>}

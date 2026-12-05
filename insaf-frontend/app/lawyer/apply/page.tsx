@@ -7,7 +7,7 @@ const PROVINCES = ['Punjab', 'Sindh', 'Khyber Pakhtunkhwa', 'Balochistan', 'Isla
 
 export default function Apply() {
   const [f, setF] = useState({
-    full_name: '', phone: '', cnic: '', province: '', bar_council_id: '',
+    full_name: '', phone: '', cnic: '', city: '', province: '', bar_council_id: '',
     experience_years: '', services: '',
   })
   const [qual, setQual] = useState('')
@@ -31,6 +31,7 @@ export default function Apply() {
           full_name: r.data.full_name,
           phone: r.data.phone,
           cnic: r.data.cnic ?? '',
+          city: r.data.city ?? '',
           province: r.data.province ?? '',
           bar_council_id: r.data.bar_council_id,
           experience_years: r.data.experience_years?.toString() ?? '',
@@ -56,6 +57,7 @@ export default function Apply() {
     if (!nameOk(f.full_name)) return setMsg('Name can have letters and spaces only (at least 2 letters).')
     if (!/^\d{11}$/.test(f.phone)) return setMsg('Phone number must be exactly 11 digits, for example 03001234567.')
     if (!/^\d{5}-\d{7}-\d$/.test(f.cnic)) return setMsg('CNIC must look like 12345-1234567-1.')
+    if (f.city.trim().length < 2) return setMsg('Enter the city where you practise.')
     if (!f.province) return setMsg('Select the Bar Council that issued your licence.')
     if (!/^[A-Z0-9/-]{3,20}$/.test(f.bar_council_id))
       return setMsg('Bar Council ID can have letters, numbers, - and / only (3 to 20 characters).')
@@ -70,7 +72,7 @@ export default function Apply() {
 
     const row: any = {
       ...f, email: user.email, specializations: specs,
-      qualification, license_level, services: f.services.trim(),
+      qualification, license_level, services: f.services.trim(), city: f.city.trim(),
       experience_years: Number(f.experience_years),
     }
     const badFile = (photo && fileError(photo, false)) || (cnicFile && fileError(cnicFile))
@@ -152,6 +154,10 @@ export default function Apply() {
           <label>CNIC number
             <input placeholder="12345-1234567-1" inputMode="numeric" maxLength={15} value={f.cnic}
               onChange={e => setF({ ...f, cnic: fmtCnic(e.target.value) })} />
+          </label>
+          <label className="ld-full">City where you practise
+            <input placeholder="For example Karachi" maxLength={50} value={f.city}
+              onChange={e => setF({ ...f, city: e.target.value })} />
           </label>
         </div>
 

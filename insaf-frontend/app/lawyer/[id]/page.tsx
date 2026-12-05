@@ -1,4 +1,3 @@
-
 'use client'
 
 import { Suspense, useEffect, useState } from 'react'
@@ -263,6 +262,11 @@ function Detail() {
               <p>
                 <small>Phone</small>
                 {l.phone}
+              </p>
+
+              <p>
+                <small>City</small>
+                {l.city || 'Not specified'}
               </p>
 
               <p>

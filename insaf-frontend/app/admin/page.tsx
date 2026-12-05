@@ -99,7 +99,7 @@ export default function Admin() {
         user_id: a.user_id, full_name: a.full_name, email: a.email,
         phone: a.phone, specializations: a.specializations, picture_path: a.picture_path,
         qualification: a.qualification, license_level: a.license_level,
-        experience_years: a.experience_years, services: a.services,
+        experience_years: a.experience_years, services: a.services, city: a.city,
       })
       if (d.error) { setBusy(false); return alert(d.error.message) }
     } else {
@@ -132,7 +132,7 @@ export default function Admin() {
       user_id: a.user_id, full_name: a.full_name, email: a.email,
       phone: a.phone, specializations: a.specializations, picture_path: a.picture_path,
       qualification: a.qualification, license_level: a.license_level,
-      experience_years: a.experience_years, services: a.services,
+      experience_years: a.experience_years, services: a.services, city: a.city,
     })
     if (d.error) alert(d.error.message)
     done()
@@ -336,6 +336,7 @@ export default function Admin() {
                 <h3>Lawyer Information</h3>
                 {view.picture_path && <img src={pic(view.picture_path)} width={80} alt="" />}
                 <p>Province: {view.province || '-'}<br />
+                  City: {view.city || '-'}<br />
                   Bar Council ID: {view.bar_council_id}<br />
                   Specializations: {(view.specializations ?? []).join(', ')}<br />
                   Qualification: {view.qualification || '-'}<br />

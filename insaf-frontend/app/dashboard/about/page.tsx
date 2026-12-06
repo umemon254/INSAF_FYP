@@ -38,11 +38,6 @@ export default function About() {
         <li>Database rules make sure each person can only see and change what belongs to them.</li>
       </ul>
 
-      <h2>Built with</h2>
-      <p>Next.js and TypeScript for the website, Supabase for login, database and file storage, and Python (FastAPI) for the backend.</p>
-
-      <p className="about-note">INSAF does not replace lawyers, courts, police or government offices. It gives general legal information, not legal advice.</p>
-      <p className="about-note">INSAF is a Final Year Project for the BS Computer Science degree at SZABIST University, Karachi.</p>
-    </div>
+       </div>
   )
 }

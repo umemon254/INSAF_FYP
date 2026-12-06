@@ -60,6 +60,15 @@ export const fileError = (f: File, pdfOk = true) =>
 export const showDateTime = (iso: string) =>
   new Date(iso).toLocaleString('en-PK', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 
+// days for lawyer working hours (0 = Sunday, same numbers as JavaScript getDay)
+export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+// "17:00:00" -> "5:00 pm"
+export const showTime = (t: string) => {
+  const [h, m] = t.split(':').map(Number)
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
+}
+
 export const nameOk = (v: string) => /^[A-Za-z][A-Za-z .'-]{1,49}$/.test(v.trim())
 
 

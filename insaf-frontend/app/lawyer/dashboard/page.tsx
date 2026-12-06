@@ -4,13 +4,16 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import AppointmentPopup from '../../AppointmentPopup'
 import ReviewList from '../../ReviewList'
-import { supabase, pic, onlyDigits, logoutAndRedirect, QUALIFICATIONS, LICENSE_LEVELS, splitChoice, showDateTime, fileError, SPECIALIZATIONS } from '@/lib/supabase'
+import { supabase, pic, onlyDigits, logoutAndRedirect, QUALIFICATIONS, LICENSE_LEVELS, splitChoice, showDateTime, fileError, SPECIALIZATIONS, DAYS } from '@/lib/supabase'
 
 // sidebar items that are not built yet, they show a "Soon" tag
 const SOON_ITEMS = ['My Clients', 'My Cases', 'Messages', 'Video Consultations', 'AI Legal Assistant', 'Documents']
 
 // numbers from the reference dashboard that need tables we don't have yet
 const SOON_STATS = ['Active cases', 'Total clients']
+
+// days in the order a week is shown: Monday first (numbers are DAYS indexes)
+const WEEK = [1, 2, 3, 4, 5, 6, 0]
 
 export default function LawyerDashboard() {
   const router = useRouter()
@@ -26,12 +29,17 @@ export default function LawyerDashboard() {
   const [city, setCity] = useState('')
   const [photo, setPhoto] = useState<File | null>(null)
   const [msg, setMsg] = useState('')
-  const [tab, setTab] = useState('dashboard')   // 'dashboard', 'appointments', 'reviews' or 'profile'
+  const [tab, setTab] = useState('dashboard')   // 'dashboard', 'appointments', 'availability', 'reviews' or 'profile'
   const [menu, setMenu] = useState(false)       // sidebar open on phones
   const [appts, setAppts] = useState<any[]>([])
   const [clients, setClients] = useState<Record<string, any>>({})   // user id -> { full_name, email }
   const [apptMsg, setApptMsg] = useState('')
   const [open, setOpen] = useState<any>(null)   // appointment shown in the popup
+  // working hours: day number -> { on, start, end }
+  const [hours, setHours] = useState<Record<number, { on: boolean, start: string, end: string }>>({})
+  const [hasHours, setHasHours] = useState(false)   // true once the lawyer has saved hours
+  const [accepting, setAccepting] = useState(true)
+  const [hoursMsg, setHoursMsg] = useState('')
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
@@ -46,7 +54,9 @@ export default function LawyerDashboard() {
       setExperience(r.data.experience_years?.toString() ?? '')
       setServices(r.data.services ?? '')
       setCity(r.data.city ?? '')
+      setAccepting(r.data.accepting_bookings ?? true)
       loadAppointments(data.user.id)
+      loadHours(data.user.id)
     })
   }, [router])
 
@@ -64,6 +74,36 @@ export default function LawyerDashboard() {
     p.data?.forEach(c => { found[c.id] = c })
     setClients(found)
   }
+
+  // saved hours fill their days; other days start as "off, 9:00 to 17:00"
+  async function loadHours(lawyerId: string) {
+    const r = await supabase.from('lawyer_hours').select('*').eq('lawyer_id', lawyerId)
+    const list: Record<number, { on: boolean, start: string, end: string }> = {}
+    DAYS.forEach((_, d) => { list[d] = { on: false, start: '09:00', end: '17:00' } })
+    r.data?.forEach(h => { list[h.day] = { on: true, start: h.start_time.slice(0, 5), end: h.end_time.slice(0, 5) } })
+    setHours(list)
+    setHasHours(!!r.data?.length)
+  }
+
+  // save = remove the old hours, add the ticked days again, and save the on/off switch
+  async function saveHours() {
+    setHoursMsg('')
+    const rows = WEEK.filter(d => hours[d].on)
+      .map(d => ({ lawyer_id: me.user_id, day: d, start_time: hours[d].start, end_time: hours[d].end }))
+    if (!rows.length) return setHoursMsg('Tick at least one working day.')
+    if (rows.some(h => !h.start_time || !h.end_time || h.start_time >= h.end_time))
+      return setHoursMsg('Each working day needs a start time before its end time.')
+    const del = await supabase.from('lawyer_hours').delete().eq('lawyer_id', me.user_id)
+    if (del.error) return setHoursMsg(del.error.message)
+    const ins = await supabase.from('lawyer_hours').insert(rows)
+    if (ins.error) return setHoursMsg(ins.error.message)
+    const sw = await supabase.from('lawyer_directory').update({ accepting_bookings: accepting }).eq('user_id', me.user_id)
+    if (sw.error) return setHoursMsg(sw.error.message)
+    setHasHours(true)
+    setHoursMsg('Saved.')
+  }
+
+  const setDay = (d: number, change: object) => setHours({ ...hours, [d]: { ...hours[d], ...change } })
 
   async function setStatus(id: number, status: string) {
     setApptMsg('')
@@ -159,6 +199,7 @@ export default function LawyerDashboard() {
         <div className="side-links">
           <button className={tab === 'dashboard' ? 'on' : ''} onClick={() => { setTab('dashboard'); setMenu(false) }}>Dashboard</button>
           <button className={tab === 'appointments' ? 'on' : ''} onClick={() => { setTab('appointments'); setMenu(false) }}>Appointments</button>
+          <button className={tab === 'availability' ? 'on' : ''} onClick={() => { setTab('availability'); setMenu(false) }}>Availability</button>
           <button className={tab === 'reviews' ? 'on' : ''} onClick={() => { setTab('reviews'); setMenu(false) }}>Reviews</button>
           {SOON_ITEMS.map(item => (
             <button key={item} disabled className="side-soon">{item} <span className="lp-soon">Soon</span></button>
@@ -185,6 +226,12 @@ export default function LawyerDashboard() {
                   : <span className="avatar ldb-avatar">{me.full_name[0]}</span>}
               </div>
             </div>
+
+            {!hasHours && (
+              <p className="ld-msg">Set your working hours so clients book you only when you are free.{' '}
+                <a href="#" onClick={e => { e.preventDefault(); setTab('availability') }}>Set working hours</a></p>
+            )}
+            {!accepting && <p className="ld-msg">You are not taking new appointments. Turn it on in Availability.</p>}
 
             <div className="ldb-stats">
               {/* real numbers from your lawyer_directory row */}
@@ -236,6 +283,40 @@ export default function LawyerDashboard() {
               <p>All requests from users, oldest date first. Accept or reject new ones, and mark accepted ones as completed after the meeting.</p>
               {apptMsg && <p className="ld-msg">{apptMsg}</p>}
               {appts.length ? appts.map(apptRow) : <p className="ldb-empty">No appointment requests yet.</p>}
+            </section>
+          </>
+        )}
+
+        {tab === 'availability' && (
+          <>
+            <h1>Availability</h1>
+            <section className="ld-card">
+              <button type="button" className="st-row av-switch" onClick={() => setAccepting(!accepting)}>
+                <span><b>Accepting bookings</b><small>Turn off to pause new requests</small></span>
+                <span className={accepting ? 'st-switch on' : 'st-switch'} />
+              </button>
+
+              <p className="ld-label av-title">Working days and hours</p>
+              {WEEK.map(d => (
+                <div key={d} className="av-row">
+                  <label>
+                    <input type="checkbox" checked={hours[d]?.on ?? false} onChange={e => setDay(d, { on: e.target.checked })} />
+                    {DAYS[d]}
+                  </label>
+                  {hours[d]?.on ? (
+                    <>
+                      <input type="time" value={hours[d].start} onChange={e => setDay(d, { start: e.target.value })} />
+                      <span>to</span>
+                      <input type="time" value={hours[d].end} onChange={e => setDay(d, { end: e.target.value })} />
+                    </>
+                  ) : <span className="av-off">Off</span>}
+                </div>
+              ))}
+
+              {hoursMsg && <p className={hoursMsg === 'Saved.' ? 'ld-msg ok' : 'ld-msg'}>{hoursMsg}</p>}
+              <div className="ld-actions">
+                <button onClick={saveHours}>Save availability</button>
+              </div>
             </section>
           </>
         )}

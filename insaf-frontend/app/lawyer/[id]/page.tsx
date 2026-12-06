@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { supabase, pic, CONSULTATION_TYPES, CASE_TYPES } from '@/lib/supabase'
+import { supabase, pic, CONSULTATION_TYPES, CASE_TYPES, DAYS, showTime } from '@/lib/supabase'
 import ReviewList from '../../ReviewList'
 
 function Detail() {
@@ -22,6 +22,8 @@ function Detail() {
 
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
+
+  const [hours, setHours] = useState<any[]>([])   // lawyer's working hours (empty = not set yet)
 
   const [cnicStatus, setCnicStatus] = useState('')
   const [needCnic, setNeedCnic] = useState(false)
@@ -53,6 +55,9 @@ function Detail() {
     }
 
     loadLawyer()
+
+    supabase.from('lawyer_hours').select('*').eq('lawyer_id', id).order('day')
+      .then(r => { if (active) setHours(r.data ?? []) })
 
     async function loadVerification() {
       const { data } = await supabase.auth.getUser()
@@ -121,6 +126,12 @@ function Detail() {
       return setMsg(
         `Pick a time at least 1 hour from now (${soonestLabel} or later).`
       )
+    }
+
+    // the lawyer's working hours for the picked day (the database checks this again)
+    const dayHours = hours.find(h => h.day === when.getDay())
+    if (hours.length && (!dayHours || time < dayHours.start_time.slice(0, 5) || time >= dayHours.end_time.slice(0, 5))) {
+      return setMsg('Pick a time inside the lawyer\'s working hours shown above.')
     }
 
     if (!caseType) {
@@ -283,6 +294,13 @@ function Detail() {
                 </p>
               )}
 
+              <p className="ld-full">
+                <small>Working hours</small>
+                {hours.length
+                  ? hours.map(h => `${DAYS[h.day].slice(0, 3)} ${showTime(h.start_time)} - ${showTime(h.end_time)}`).join(' · ')
+                  : 'Not set yet'}
+              </p>
+
               {l.services && (
                 <p className="ld-full">
                   <small>Services</small>
@@ -414,6 +432,8 @@ function Detail() {
                     Cancel
                   </button>
                 </>
+              ) : l.accepting_bookings === false ? (
+                <p className="ld-msg">This lawyer is not taking new appointments right now.</p>
               ) : (
                 <button onClick={openForm}>
                   Book appointment

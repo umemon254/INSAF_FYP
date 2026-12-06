@@ -88,12 +88,12 @@ export default function LandingPage() {
   })
   cities.sort()
 
-  // a lawyer matches if any search word is in their specializations or services,
+  // a lawyer matches if any search word is in their name, specializations or services,
   // and they pass the specialization, city and rating filters
   const words = searchWords(search)
   const foundTypes = LAWYER_TYPES.filter(t => t.toLowerCase().includes(search.trim().toLowerCase()))
   const foundLawyers = lawyers.filter(l => {
-    const text = (l.specializations.join(' ') + ' ' + (l.services ?? '')).toLowerCase()
+    const text = (l.full_name + ' ' + l.specializations.join(' ') + ' ' + (l.services ?? '')).toLowerCase()
     if (words.length && !words.some(w => text.includes(w))) return false
     if (spec && !l.specializations.includes(spec)) return false
     if (city && (l.city ?? '').trim().toLowerCase() !== city) return false
@@ -117,10 +117,15 @@ export default function LandingPage() {
             <div>
               <h1>Understand your legal rights. <span>Find the right lawyer.</span></h1>
               <p>INSAF explains Pakistani law in simple words and connects you with verified lawyers.</p>
-              <div className="lp-hero-buttons">
-                <Link href={loggedIn ? '#areas' : '/signup'} className="lp-gold">Get started</Link>
-                <Link href={findHref} className="lp-white-outline">Find a lawyer</Link>
-              </div>
+              {/* search bar like Oladoc: city + lawyer name, specialization or service */}
+              <form className="lp-hero-search" onSubmit={e => { e.preventDefault(); window.location.href = findHref }}>
+                <select value={city} onChange={e => setCity(e.target.value)}>
+                  <option value="">All cities</option>
+                  {cities.map(c => <option key={c} value={c.toLowerCase()}>{c}</option>)}
+                </select>
+                <input placeholder="Name, specialization or service" value={search} onChange={e => setSearch(e.target.value)} />
+                <button type="submit">Search</button>
+              </form>
             </div>
             <img className="lp-art" src="/insaf-logo.svg" alt="INSAF logo" />
           </section>
@@ -177,10 +182,6 @@ export default function LandingPage() {
                   <select value={spec} onChange={e => setSpec(e.target.value)}>
                     <option value="">All specializations</option>
                     {SPECIALIZATIONS.map(s => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                  <select value={city} onChange={e => setCity(e.target.value)}>
-                    <option value="">All cities</option>
-                    {cities.map(c => <option key={c} value={c.toLowerCase()}>{c}</option>)}
                   </select>
                   <select value={minRating} onChange={e => setMinRating(Number(e.target.value))}>
                     <option value={0}>Any rating</option>

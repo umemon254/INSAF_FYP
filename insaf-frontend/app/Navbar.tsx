@@ -34,9 +34,16 @@ export default function Navbar({ onPickType }: { onPickType?: (type: string) => 
         setLoggedIn(!!user)
         if (!user) return
         const [p, l] = await Promise.all([
-          supabase.from('profiles').select('full_name, picture_path').eq('id', user.id).maybeSingle(),
+          supabase.from('profiles').select('full_name, picture_path, blocked').eq('id', user.id).maybeSingle(),
           supabase.from('lawyer_directory').select('user_id').eq('user_id', user.id).maybeSingle(),
         ])
+        // blocked by the admin while logged in: log out and show the message on the login page
+        if (p.data?.blocked) {
+          await supabase.auth.signOut()
+          sessionStorage.setItem('insaf_blocked', '1')
+          window.location.replace('/login')
+          return
+        }
         setName(p.data?.full_name || user.email || '')
         setPicture(p.data?.picture_path || '')
         setIsLawyer(!!l.data)

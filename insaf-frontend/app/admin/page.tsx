@@ -27,12 +27,14 @@ export default function Admin() {
   const [menu, setMenu] = useState(false)
   const [confirm, setConfirm] = useState<'' | 'remove' | 'block'>('')
   const [today, setToday] = useState('')
+  const [me, setMe] = useState('')   // the admin's own id, so they can't block themselves
 
   async function load() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return router.push('/login')
     const a = await supabase.from('admins').select('user_id').eq('user_id', user.id).maybeSingle()
     if (!a.data) return router.push('/')
+    setMe(user.id)
 
     const list = (await supabase.from('lawyer_applications').select('*').order('created_at', { ascending: false })).data ?? []
     for (const x of list) {
@@ -44,7 +46,7 @@ export default function Admin() {
       if (d) { x.phone = d.phone; x.specializations = d.specializations; x.picture_path = d.picture_path }
     }
     setApps(list)
-    setUsers((await supabase.from('profiles').select('id, email, full_name, picture_path')).data ?? [])
+    setUsers((await supabase.from('profiles').select('id, email, full_name, picture_path, blocked')).data ?? [])
 
     // user CNIC files are private, so make 10 minute links for front and back
     const cnicList = (await supabase.from('user_verifications').select('*').order('created_at', { ascending: false })).data ?? []
@@ -136,6 +138,14 @@ export default function Admin() {
     })
     if (d.error) alert(d.error.message)
     done()
+  }
+
+  // block or unblock a user account. A blocked user can't log in.
+  async function setBlocked(u: any, blocked: boolean) {
+    if (blocked && !window.confirm(`Block ${u.full_name || u.email}? They will not be able to log in.`)) return
+    const r = await supabase.from('profiles').update({ blocked }).eq('id', u.id).select()
+    if (r.error || !r.data?.length) return alert(r.error?.message ?? 'Not saved. Run block_users.sql first.')
+    load()
   }
 
   async function remove(a: any) {
@@ -322,7 +332,12 @@ export default function Admin() {
         {tab === 'users' && users.map(u => (
           <div key={u.id} className="row">
             {u.picture_path ? <img src={pic(u.picture_path)} alt="" /> : <div className="avatar">{u.full_name?.[0]}</div>}
-            <div className="grow"><b>{u.full_name || '-'}</b><br />{u.email}</div>
+            <div className="grow">
+              <b>{u.full_name || '-'}</b> {u.blocked && <span className="badge blocked">blocked</span>}<br />{u.email}
+            </div>
+            {u.id !== me && (u.blocked
+              ? <button onClick={() => setBlocked(u, false)}>Unblock</button>
+              : <button className="ghost" onClick={() => setBlocked(u, true)}>Block</button>)}
           </div>
         ))}
       </div>

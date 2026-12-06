@@ -496,6 +496,7 @@ body > div.auth-split { display: grid; grid-template-columns: 1fr 1fr; width: mi
 .ldb-head p { margin: 4px 0 0; color: #666; }
 .ldb-head-right { display: flex; align-items: center; gap: 12px; }
 .ldb-head-right button { width: auto; margin: 0; padding: 8px 14px; }
+.ldb-head-right .nt-bell-button { width: 42px; padding: 0; }   /* the bell keeps its round shape here */
 .ldb-avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; display: flex; align-items: center; justify-content: center; }
 .ldb-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
 .ldb-stats .stat { border-radius: 14px; font-size: 13px; }
@@ -718,6 +719,17 @@ html[data-theme=dark] img { filter: invert(1) hue-rotate(180deg); }
   border-bottom: 1px solid #e5e7eb;
 }
 
+/* notification list (bell dropdown and the Notifications page): one notification per row */
+.nt-list .nt-item { display: block; padding: 12px 16px; white-space: normal; border-bottom: 1px solid var(--line); color: #333; text-decoration: none; }
+.nt-item:hover { background: #f7f9fc; }
+.nt-item b { display: block; font-weight: 500; font-size: 14px; }
+.nt-item small { display: block; margin-top: 3px; color: #6b7587; font-size: 12px; }
+.nt-unread { background: #eef4ff; }
+.nt-unread b { font-weight: 700; }
+.nt-reminder { background: #fff8e6; border-left: 4px solid #f0a030; }
+.nt-empty { padding: 14px 16px; color: #6b7587; }
+.nt-list .nt-all { display: block; width: auto; margin: 10px 16px 14px auto; padding: 8px 14px; }
+
 .file-box { display: block; position: relative; }
 .file-box input { padding-right: 48px; }
 .file-box .file-x {
@@ -739,19 +751,18 @@ html[data-theme=dark] img { filter: invert(1) hue-rotate(180deg); }
 .modal .rv-pick button:hover { background: none; }
 .modal .rv-pick button.on { color: #f0a030; }
 .rv-form textarea { display: block; width: 100%; min-height: 80px; margin-top: 10px; padding: 10px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
-/* home page: filter row above the lawyer list */
-.lp-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 24px auto 0; }
-.lp-filters select { width: auto; min-width: 200px; margin: 0; }
-/* home page: search bar in the top banner (city | name, specialization or service | Search) */
-.lp-hero-search { display: flex; max-width: 620px; margin-top: 22px; background: #fff; border-radius: 12px; padding: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+/* home page: search bar in the top banner (city | rating | name, specialization or service | Search) */
+.lp-hero > div:has(.lp-hero-search) { flex: 1; }   /* text side of the banner uses the free space, so the bar fits */
+.lp-hero-search { display: flex; max-width: 700px; margin-top: 22px; background: #fff; border-radius: 12px; padding: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
 .lp-hero-search select, .lp-hero-search input { margin: 0; border: 0; box-shadow: none; color: #222; }
-.lp-hero-search select { width: 160px; flex-shrink: 0; border-right: 1px solid var(--line); border-radius: 8px 0 0 8px; }
+.lp-hero-search select { width: 135px; flex-shrink: 0; border-right: 1px solid var(--line); border-radius: 8px 0 0 8px; }
+.lp-hero-search select + select { width: 125px; border-radius: 0; }   /* rating */
 .lp-hero-search input { flex: 1; min-width: 0; }
 .lp-hero-search input:focus, .lp-hero-search select:focus { box-shadow: none; }
 .lp-hero-search button { width: auto; margin: 0; padding: 12px 26px; }
 @media (max-width: 700px) {
   .lp-hero-search { flex-wrap: wrap; }
-  .lp-hero-search select { width: 100%; border-right: 0; border-bottom: 1px solid var(--line); }
+  .lp-hero-search select, .lp-hero-search select + select { width: 100%; border-right: 0; border-bottom: 1px solid var(--line); }
   .lp-hero-search button { width: 100%; }
 }
 
@@ -764,3 +775,14 @@ html[data-theme=dark] img { filter: invert(1) hue-rotate(180deg); }
 .av-row input[type=time] { margin: 0; }
 .av-off { color: #8a94a6; }
 @media (max-width: 700px) { .av-row { grid-template-columns: 1fr 1fr; } .av-row span:not(.av-off) { display: none; } }
+
+/* home page: suggestion list under the search box (like Oladoc) */
+.lp-hero:has(.lp-suggest) { overflow: visible; }   /* the banner would cut the list off */
+.lp-suggest-box { position: relative; flex: 1; min-width: 0; }
+.lp-suggest-box input { width: 100%; }
+.lp-suggest { position: absolute; top: calc(100% + 10px); left: -266px; right: -110px; z-index: 30; max-height: 360px; overflow: auto; background: #fff; border-radius: 12px; box-shadow: 0 16px 40px rgba(15, 37, 71, .25); }
+.lp-suggest div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; color: #222; border-bottom: 1px solid var(--line); cursor: pointer; }
+.lp-suggest div:hover { background: #eef2f9; }
+.lp-suggest small { color: #8a94a6; }
+.lp-suggest mark { background: #f5e663; color: inherit; padding: 0; }
+@media (max-width: 700px) { .lp-suggest { left: 0; right: 0; } }

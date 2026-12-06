@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import AppointmentPopup from '../../AppointmentPopup'
 import ReviewList from '../../ReviewList'
+import NotificationBell from '../../Notifications'
 import { supabase, pic, onlyDigits, logoutAndRedirect, QUALIFICATIONS, LICENSE_LEVELS, splitChoice, showDateTime, fileError, SPECIALIZATIONS, DAYS } from '@/lib/supabase'
 
 // sidebar items that are not built yet, they show a "Soon" tag
@@ -220,10 +221,13 @@ export default function LawyerDashboard() {
                 <p>Here is your practice overview for today.</p>
               </div>
               <div className="ldb-head-right">
-                <button className="ghost" disabled>Notifications <span className="lp-soon">Soon</span></button>
-                {me.picture_path
-                  ? <img src={pic(me.picture_path)} alt="" className="ldb-avatar" />
-                  : <span className="avatar ldb-avatar">{me.full_name[0]}</span>}
+                <NotificationBell />
+                {/* clicking your picture opens My Profile */}
+                <span title="My Profile" style={{ cursor: 'pointer' }} onClick={() => setTab('profile')}>
+                  {me.picture_path
+                    ? <img src={pic(me.picture_path)} alt="" className="ldb-avatar" />
+                    : <span className="avatar ldb-avatar">{me.full_name[0]}</span>}
+                </span>
               </div>
             </div>
 

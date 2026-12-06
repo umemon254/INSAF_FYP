@@ -5,7 +5,6 @@ import { supabase, pic, SPECIALIZATIONS } from '@/lib/supabase'
 import Navbar, { LAWYER_TYPES } from './Navbar'
 
 
-// a simple line icon for each lawyer type in "Areas of law" (SVG path, 24x24 box)
 const TYPE_ICONS: Record<string, string> = {
   'Estate Planning Lawyer': 'M6 3h9l4 4v14H6z M15 3v4h4 M9 12h6 M9 16h6',
   'Personal Injury Lawyer': 'M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z',
@@ -26,9 +25,18 @@ type Lawyer = {
   picture_path: string | null; experience_years: number | null; license_level: string | null
 }
 
-// the words of a search, without "lawyer" and very short words like "of"
 const searchWords = (text: string) =>
   text.toLowerCase().split(/[^a-z]+/).filter(w => w.length > 2 && w !== 'lawyer')
+
+// these cities are always in the city list, even before any lawyer picks them
+const MAIN_CITIES = ['Islamabad', 'Karachi', 'Lahore']
+
+// shows a suggestion with the typed letters in yellow, like Oladoc
+function Highlight({ text, typed }: { text: string, typed: string }) {
+  const i = text.toLowerCase().indexOf(typed)
+  if (i < 0 || !typed) return <>{text}</>
+  return <>{text.slice(0, i)}<mark>{text.slice(i, i + typed.length)}</mark>{text.slice(i + typed.length)}</>
+}
 
 // star text for a rating, for example 4.4 -> ★★★★☆
 const stars = (rating: number) => '★'.repeat(Math.round(rating)) + '☆'.repeat(5 - Math.round(rating))
@@ -44,9 +52,9 @@ export default function LandingPage() {
   const [search, setSearch] = useState('')
   const [lawyers, setLawyers] = useState<Lawyer[]>([])
   const [ratings, setRatings] = useState<Record<string, number[]>>({})   // lawyer id -> all their star ratings
-  const [spec, setSpec] = useState('')            // filters: '' means "all"
-  const [city, setCity] = useState('')            // city in small letters
+  const [city, setCity] = useState('')            // city in small letters ('' means all cities)
   const [minRating, setMinRating] = useState(0)
+  const [showList, setShowList] = useState(false)   // suggestion list under the search box
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
@@ -80,8 +88,8 @@ export default function LandingPage() {
     return list.reduce((sum, r) => sum + r, 0) / (list.length || 1)
   }
 
-  // every city the lawyers entered, once each (compared in small letters)
-  const cities: string[] = []
+  // the main cities plus every city the lawyers entered, once each (compared in small letters)
+  const cities: string[] = [...MAIN_CITIES]
   lawyers.forEach(l => {
     const c = (l.city ?? '').trim()
     if (c && !cities.some(x => x.toLowerCase() === c.toLowerCase())) cities.push(c)
@@ -89,17 +97,46 @@ export default function LandingPage() {
   cities.sort()
 
   // a lawyer matches if any search word is in their name, specializations or services,
-  // and they pass the specialization, city and rating filters
+  // and they pass the city and rating filters
   const words = searchWords(search)
   const foundTypes = LAWYER_TYPES.filter(t => t.toLowerCase().includes(search.trim().toLowerCase()))
   const foundLawyers = lawyers.filter(l => {
     const text = (l.full_name + ' ' + l.specializations.join(' ') + ' ' + (l.services ?? '')).toLowerCase()
     if (words.length && !words.some(w => text.includes(w))) return false
-    if (spec && !l.specializations.includes(spec)) return false
     if (city && (l.city ?? '').trim().toLowerCase() !== city) return false
     if (minRating && average(l.user_id) < minRating) return false
     return true
   })
+
+  // suggestions under the search box: specializations, lawyers (in the picked city) and services.
+  // Order: starts with the typed letters first, then a word starting with them, then the rest.
+  const typed = search.trim().toLowerCase()
+  const options: { label: string, kind: string, href?: string }[] = []
+  SPECIALIZATIONS.forEach(s => options.push({ label: s, kind: 'Specialization' }))
+  lawyers.forEach(l => {
+    if (!city || (l.city ?? '').trim().toLowerCase() === city)
+      options.push({ label: l.full_name, kind: 'Lawyer', href: `/lawyer/${l.user_id}` })
+  })
+  lawyers.forEach(l => (l.services ?? '').split(',').forEach(x => {
+    const service = x.trim()
+    if (service && !options.some(o => o.label.toLowerCase() === service.toLowerCase())) options.push({ label: service, kind: 'Service' })
+  }))
+  const rank = (label: string) => {
+    const t = label.toLowerCase()
+    return t.startsWith(typed) ? 0 : t.split(/\s+/).some(w => w.startsWith(typed)) ? 1 : 2
+  }
+  const suggestions = !typed ? [] : options
+    .filter(o => o.label.toLowerCase().includes(typed))
+    .sort((a, b) => rank(a.label) - rank(b.label) || a.label.localeCompare(b.label))
+    .slice(0, 8)
+
+  // picking a lawyer opens their profile; anything else fills the box and shows the list
+  function pickSuggestion(o: { label: string, href?: string }) {
+    setShowList(false)
+    if (o.href) { window.location.href = o.href; return }
+    setSearch(o.label)
+    window.location.href = findHref
+  }
 
   function pickType(type: string) {
     setSearch(type)
@@ -117,13 +154,32 @@ export default function LandingPage() {
             <div>
               <h1>Understand your legal rights. <span>Find the right lawyer.</span></h1>
               <p>INSAF explains Pakistani law in simple words and connects you with verified lawyers.</p>
-              {/* search bar like Oladoc: city + lawyer name, specialization or service */}
+              {/* search bar like Oladoc: city + rating + lawyer name, specialization or service */}
               <form className="lp-hero-search" onSubmit={e => { e.preventDefault(); window.location.href = findHref }}>
                 <select value={city} onChange={e => setCity(e.target.value)}>
                   <option value="">All cities</option>
                   {cities.map(c => <option key={c} value={c.toLowerCase()}>{c}</option>)}
                 </select>
-                <input placeholder="Name, specialization or service" value={search} onChange={e => setSearch(e.target.value)} />
+                <select value={minRating} onChange={e => setMinRating(Number(e.target.value))}>
+                  <option value={0}>Any rating</option>
+                  {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n === 5 ? '5 stars' : `${n}+ stars`}</option>)}
+                </select>
+                <div className="lp-suggest-box">
+                  <input placeholder="Name, specialization or service" value={search}
+                    onChange={e => { setSearch(e.target.value); setShowList(true) }}
+                    onFocus={() => setShowList(true)} onBlur={() => setShowList(false)} />
+                  {showList && suggestions.length > 0 && (
+                    <div className="lp-suggest">
+                      {suggestions.map(o => (
+                        // onMouseDown runs before the box loses focus, so the click is not lost
+                        <div key={o.kind + o.label} onMouseDown={e => { e.preventDefault(); pickSuggestion(o) }}>
+                          <span><Highlight text={o.label} typed={typed} /></span>
+                          <small>{o.kind}</small>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <button type="submit">Search</button>
               </form>
             </div>
@@ -160,8 +216,6 @@ export default function LandingPage() {
         <section className="lp-section lp-grey" id="areas">
           <div className="lp-wrap">
             <h2>Areas of law we cover</h2>
-            <input className="lp-search" placeholder="Search a lawyer type, specialization or service"
-              value={search} onChange={e => setSearch(e.target.value)} />
             <div className="lp-areas">
               {foundTypes.map(t => (
                 <button key={t} type="button" className={t === search ? 'on' : ''} onClick={() => pickType(t === search ? '' : t)}>
@@ -178,18 +232,6 @@ export default function LandingPage() {
             )}
             {loggedIn && (
               <div id="lawyers">
-                <div className="lp-filters">
-                  <select value={spec} onChange={e => setSpec(e.target.value)}>
-                    <option value="">All specializations</option>
-                    {SPECIALIZATIONS.map(s => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                  <select value={minRating} onChange={e => setMinRating(Number(e.target.value))}>
-                    <option value={0}>Any rating</option>
-                    <option value={4}>4 stars and up</option>
-                    <option value={3}>3 stars and up</option>
-                    <option value={2}>2 stars and up</option>
-                  </select>
-                </div>
                 <h3 className="lp-results-title">Verified lawyers ({foundLawyers.length})</h3>
                 {foundLawyers.length === 0 && <p className="lp-result-note">No verified lawyer found for this search yet.</p>}
                 <div className="lp-lawyers">

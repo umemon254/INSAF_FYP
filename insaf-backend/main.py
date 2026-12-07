@@ -14,9 +14,12 @@ GMAIL_PASS = os.environ["SMTP_PASS"]
 app = FastAPI()
 
 #work between request and response
+# allowed: the app on port 3000 of this computer or the local network,
+# or a VS Code dev tunnel of port 3000 (https://xxxx-3000.xxxx.devtunnels.ms)
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"http://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+):3000",
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+):3000"
+                       r"|https://[a-z0-9-]+-3000\.[a-z0-9]+\.devtunnels\.ms",
     allow_methods=["*"],
     allow_headers=["*"],
 )

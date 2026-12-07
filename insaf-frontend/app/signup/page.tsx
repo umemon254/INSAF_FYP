@@ -1,4 +1,3 @@
-
 'use client'
 import { useState } from 'react'
 import Link from 'next/link'
@@ -32,6 +31,13 @@ export default function Signup() {
     if (data.session) return finish()             // "Confirm email" is off: no code needed
     setSent(true)
     setMsg('We sent a verification code to your email.')
+  }
+
+  // send the code again (Supabase lets a new code go out about once a minute)
+  async function resend() {
+    const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim() })
+    if (error) return setMsg(error.message)
+    setMsg('We sent a new code to your email.')
   }
 
   async function verify() {
@@ -75,6 +81,7 @@ export default function Signup() {
             <input placeholder="Verification code from email" autoComplete="one-time-code"
               value={code} onChange={e => setCode(e.target.value)} />
             <button onClick={verify}>Verify and continue</button>
+            <button className="ghost" onClick={resend}>Send a new code</button>
           </>
         )}
         <p className="error">{msg}</p>

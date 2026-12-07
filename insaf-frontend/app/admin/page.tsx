@@ -11,7 +11,8 @@ const apiBase = () =>
 
 
 const items = [['dashboard', 'Dashboard'], ['pending', 'Lawyer Requests'], ['approved', 'Approved'],
-               ['rejected', 'Rejected'], ['blocked', 'Blocked'], ['cnic', 'User CNIC'], ['users', 'Users']]
+               ['rejected', 'Rejected'], ['blocked', 'Blocked'], ['cnic', 'User CNIC'], ['users', 'Users'],
+               ['audit', 'Audit Log']]
 
 const STATUS_COLORS = [['pending', '#f0a030'], ['approved', '#2e9e5b'], ['rejected', '#d9534f'], ['blocked', '#78909c']]
 
@@ -20,12 +21,14 @@ export default function Admin() {
   const [apps, setApps] = useState<any[]>([])
   const [users, setUsers] = useState<any[]>([])
   const [checks, setChecks] = useState<any[]>([])   // user CNIC uploads (user_verifications)
+  const [logs, setLogs] = useState<any[]>([])       // admin audit log (newest first)
   const [tab, setTab] = useState('dashboard')
   const [view, setView] = useState<any>(null)
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
   const [menu, setMenu] = useState(false)
   const [confirm, setConfirm] = useState<'' | 'remove' | 'block'>('')
+  const [blockReason, setBlockReason] = useState('')
   const [today, setToday] = useState('')
   const [me, setMe] = useState('')   // the admin's own id, so they can't block themselves
 
@@ -55,6 +58,9 @@ export default function Admin() {
       v.back_url = (await supabase.storage.from('cnic-images').createSignedUrl(v.back_path, 600)).data?.signedUrl
     }
     setChecks(cnicList)
+
+    // the database writes this log by itself (admin_audit_log.sql); show the latest 200 actions
+    setLogs((await supabase.from('admin_audit_log').select('*').order('created_at', { ascending: false }).limit(200)).data ?? [])
   }
 
   async function decideCnic(v: any, ok: boolean) {
@@ -116,19 +122,34 @@ export default function Admin() {
     alert((await notify(a.user_id)) ? 'Email sent.' : 'The email could not be sent.')
   }
 
-    function done() { setBusy(false); setConfirm(''); setView(null); load() }
+    function done() { setBusy(false); setConfirm(''); setBlockReason(''); setView(null); load() }
 
+  // the backend blocks the lawyer (block_lawyer in lawyer_block.sql), cancels their pending
+  // requests, and emails the lawyer and those users
   async function block(a: any) {
+    if (!blockReason.trim()) return alert('Please write the reason for blocking.')
     setBusy(true)
-    const r = await supabase.from('lawyer_applications').update({ status: 'blocked' }).eq('user_id', a.user_id).select()
-    if (r.error || !r.data?.length) { setBusy(false); return alert(r.error?.message ?? 'Not saved.') }
-    await supabase.from('lawyer_directory').delete().eq('user_id', a.user_id)
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      const res = await fetch(`${apiBase()}/block-lawyer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session!.access_token}` },
+        body: JSON.stringify({ lawyer_id: a.user_id, reason: blockReason.trim() }),
+      })
+      const out = await res.json()
+      if (!res.ok) { setBusy(false); return alert(out.detail ?? 'Not blocked.') }
+      alert(`Blocked. ${out.cancelled} pending appointment request(s) cancelled.` +
+        (out.failed ? ' Some emails could not be sent.' : ''))
+    } catch (e) {
+      console.error(e); setBusy(false)
+      return alert('Could not reach the server. The lawyer was not blocked.')
+    }
     done()
   }
 
   async function unblock(a: any) {
     setBusy(true)
-    const r = await supabase.from('lawyer_applications').update({ status: 'approved' }).eq('user_id', a.user_id).select()
+    const r = await supabase.from('lawyer_applications').update({ status: 'approved', block_reason: null }).eq('user_id', a.user_id).select()
     if (r.error || !r.data?.length) { setBusy(false); return alert(r.error?.message ?? 'Not saved.') }
     const d = await supabase.from('lawyer_directory').insert({
       user_id: a.user_id, full_name: a.full_name, email: a.email,
@@ -340,6 +361,17 @@ export default function Admin() {
               : <button className="ghost" onClick={() => setBlocked(u, true)}>Block</button>)}
           </div>
         ))}
+
+        {tab === 'audit' && logs.length === 0 && <p>No admin actions yet.</p>}
+        {tab === 'audit' && logs.map(l => (
+          <div key={l.id} className="row">
+            <div className="grow">
+              <b>{l.action}</b>: {l.target_name || '-'}<br />
+              {l.details && <>Reason: {l.details}<br /></>}
+              <small>{new Date(l.created_at).toLocaleString('en-GB')} · by {users.find(u => u.id === l.admin_id)?.full_name || 'Admin'}</small>
+            </div>
+          </div>
+        ))}
       </div>
 
       {view && (
@@ -357,7 +389,8 @@ export default function Admin() {
                   Qualification: {view.qualification || '-'}<br />
                   Licence: {view.license_level || '-'}<br />
                   Experience: {view.experience_years ?? '-'} years<br />
-                  Services: {view.services || '-'}</p>
+                  Services: {view.services || '-'}
+                  {view.status === 'blocked' && view.block_reason && <><br />Block reason: {view.block_reason}</>}</p>
               </div>
               <div className="panel">
                 <h3>Contact and Identity</h3>
@@ -376,10 +409,14 @@ export default function Admin() {
                 </div>
                 <p>{confirm === 'remove'
                   ? 'Their application, directory entry, photo and CNIC file will be deleted. They can apply again later.'
-                  : 'They will be hidden from the directory and cannot apply again until you unblock them.'}</p>
+                  : 'They will be hidden from the directory and cannot apply again until you unblock them. Their pending appointment requests will be cancelled, and they and those users get a notification and an email.'}</p>
+                {confirm === 'block' && (
+                  <input placeholder="Reason for blocking (sent to the lawyer)" value={blockReason} maxLength={300}
+                    onChange={e => setBlockReason(e.target.value)} />
+                )}
                 <button className="danger" disabled={busy}
                   onClick={() => (confirm === 'remove' ? remove(view) : block(view))}>Yes, {confirm}</button>
-                <button className="ghost" onClick={() => setConfirm('')}>Cancel</button>
+                <button className="ghost" onClick={() => { setConfirm(''); setBlockReason('') }}>Cancel</button>
               </div>
             ) : view.status === 'pending' ? (
               <>
@@ -394,7 +431,7 @@ export default function Admin() {
                 <button className="danger" onClick={() => setConfirm('remove')}>Remove</button>
               </>
             )}
-            <button className="ghost" onClick={() => { setConfirm(''); setView(null) }}>Close</button>
+            <button className="ghost" onClick={() => { setConfirm(''); setBlockReason(''); setView(null) }}>Close</button>
           </div>
         </div>
       )}
@@ -403,5 +440,5 @@ export default function Admin() {
 
 
 
-  
+
 }

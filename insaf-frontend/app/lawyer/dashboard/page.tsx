@@ -5,7 +5,7 @@ import Link from 'next/link'
 import AppointmentPopup from '../../AppointmentPopup'
 import ReviewList from '../../ReviewList'
 import NotificationBell from '../../Notifications'
-import { supabase, pic, onlyDigits, logoutAndRedirect, QUALIFICATIONS, LICENSE_LEVELS, splitChoice, showDateTime, fileError, SPECIALIZATIONS, DAYS } from '@/lib/supabase'
+import { supabase, pic, onlyDigits, logoutAndRedirect, QUALIFICATIONS, LICENSE_LEVELS, splitChoice, showDateTime, fileError, SPECIALIZATIONS, DAYS, appointmentEmail } from '@/lib/supabase'
 
 // sidebar items that are not built yet, they show a "Soon" tag
 const SOON_ITEMS = ['My Clients', 'My Cases', 'Messages', 'Video Consultations', 'AI Legal Assistant', 'Documents']
@@ -36,6 +36,7 @@ export default function LawyerDashboard() {
   const [clients, setClients] = useState<Record<string, any>>({})   // user id -> { full_name, email }
   const [apptMsg, setApptMsg] = useState('')
   const [open, setOpen] = useState<any>(null)   // appointment shown in the popup
+  const [newTime, setNewTime] = useState('')     // new time the lawyer proposes in the popup
   // working hours: day number -> { on, start, end }
   const [hours, setHours] = useState<Record<number, { on: boolean, start: string, end: string }>>({})
   const [hasHours, setHasHours] = useState(false)   // true once the lawyer has saved hours
@@ -109,12 +110,26 @@ export default function LawyerDashboard() {
   async function setStatus(id: number, status: string) {
     setApptMsg('')
     const r = await supabase.from('appointments').update({ status }).eq('id', id).select()
-    // 23505 = same exact time, 42501 = blocked by the 1 hour rule in the database
-    if (r.error?.code === '23505' || r.error?.code === '42501') return setApptMsg('You already have an accepted appointment within 1 hour of this time.')
+    // 23505 = same exact time, 42501 = blocked by the 10 minute rule in the database
+    if (r.error?.code === '23505' || r.error?.code === '42501') return setApptMsg('You already have an accepted appointment within 10 minutes of this time.')
     if (r.error) return setApptMsg(r.error.message)
     if (!r.data?.length) return setApptMsg('Not updated. Refresh the page and try again.')
+    if (status !== 'completed') appointmentEmail(id, status)   // email the client
     setAppts(appts.map(a => a.id === id ? { ...a, status } : a))
     if (open?.id === id) setOpen({ ...open, status })
+  }
+
+  // propose a new time; the client accepts or declines it on My appointments
+  async function propose() {
+    setApptMsg('')
+    if (!newTime) return setApptMsg('Pick the new date and time.')
+    const proposed_at = new Date(newTime).toISOString()
+    const r = await supabase.rpc('propose_time', { p_id: open.id, p_time: proposed_at })
+    if (r.error) return setApptMsg(r.error.message)
+    appointmentEmail(open.id, 'proposed')   // email the client
+    setAppts(appts.map(a => a.id === open.id ? { ...a, proposed_at } : a))
+    setOpen({ ...open, proposed_at })
+    setNewTime('')
   }
 
   async function save() {
@@ -179,6 +194,9 @@ export default function LawyerDashboard() {
           <div>
           <b>{client?.full_name || client?.email || 'Client'}</b>
           <small>{showDateTime(a.appointment_at)} · {a.consultation_type}{client ? ` · ${client.email}` : ''}</small>
+          {a.proposed_at && (a.status === 'pending' || a.status === 'accepted') && (
+            <small>New time proposed: {showDateTime(a.proposed_at)} (waiting for the client)</small>
+          )}
           <p>{a.reason}</p>
           </div>
         </div>
@@ -406,6 +424,15 @@ export default function LawyerDashboard() {
         <AppointmentPopup appt={open} onClose={() => setOpen(null)}
           title={clients[open.user_id]?.full_name || 'Client'} email={clients[open.user_id]?.email}>
           {apptActions(open)}
+          {(open.status === 'pending' || open.status === 'accepted') && (
+            <div className="book-form">
+              <label className="ld-label">Propose a new time
+                <input type="datetime-local" value={newTime} onChange={e => setNewTime(e.target.value)} />
+              </label>
+              <button onClick={propose}>Send new time</button>
+              {apptMsg && <p className="ld-msg">{apptMsg}</p>}
+            </div>
+          )}
         </AppointmentPopup>
       )}
     </div>

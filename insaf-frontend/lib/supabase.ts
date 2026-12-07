@@ -78,3 +78,20 @@ export async function logoutAndRedirect() {
   Object.keys(localStorage).forEach(k => { if (k.startsWith('sb-')) localStorage.removeItem(k) })
   window.location.replace('/')                             // full reload to the home page: all form state is gone
 }
+
+// email the other person about an appointment, through the INSAF backend (insaf-backend/main.py).
+// event: booked, accepted, rejected, cancelled, proposed, time_accepted or time_declined.
+// The action is already saved, so a failed email only shows in the browser console.
+export async function appointmentEmail(id: number, event: string) {
+  const host = window.location.hostname
+  const api = host.endsWith('devtunnels.ms') ? `https://${host.replace('-3000.', '-8000.')}` : 'http://localhost:8000'
+  try {
+    const { data: { session } } = await supabase.auth.getSession()
+    const res = await fetch(`${api}/appointment-email`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session!.access_token}` },
+      body: JSON.stringify({ appointment_id: id, event }),
+    })
+    if (!res.ok) console.error('Appointment email not sent:', await res.text())
+  } catch (e) { console.error('Appointment email not sent:', e) }
+}

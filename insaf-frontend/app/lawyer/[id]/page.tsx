@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { supabase, pic, CONSULTATION_TYPES, CASE_TYPES, DAYS, showTime } from '@/lib/supabase'
+import { supabase, pic, CONSULTATION_TYPES, CASE_TYPES, DAYS, showTime, appointmentEmail } from '@/lib/supabase'
 import ReviewList from '../../ReviewList'
 
 function Detail() {
@@ -94,7 +94,7 @@ function Detail() {
     setBooking(true)
   }
 
-  // Today's date up to 60 days ahead.
+  // Today's date up to 30 days ahead.
   const dayString = (daysAhead: number) => {
     const d = new Date()
     d.setDate(d.getDate() + daysAhead)
@@ -116,8 +116,8 @@ function Detail() {
       return setMsg('Pick a date and time.')
     }
 
-    if (date < soonestDate || date > dayString(60)) {
-      return setMsg('Pick a date from today up to 60 days ahead.')
+    if (date < soonestDate || date > dayString(30)) {
+      return setMsg('Pick a date from today up to 30 days ahead.')
     }
 
     const when = new Date(`${date}T${time}`)
@@ -186,7 +186,7 @@ function Detail() {
         consultation_type: type,
         reason: reason.trim(),
         case_type: caseType,
-      })
+      }).select('id').single()
 
       if (r.error?.code === '23505') {
         setMsg(
@@ -199,6 +199,8 @@ function Detail() {
         setMsg(r.error.message)
         return
       }
+
+      appointmentEmail(r.data.id, 'booked')   // email the lawyer
 
       setBooking(false)
       setDate('')
@@ -317,7 +319,7 @@ function Detail() {
                   <input
                     type="date"
                     min={soonestDate}
-                    max={dayString(60)}
+                    max={dayString(30)}
                     value={date}
                     onChange={e => setDate(e.target.value)}
                   />

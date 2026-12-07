@@ -1,0 +1,566 @@
+step,kind,name,definition
+1,table,admins,"create table public.admins (
+  user_id uuid not null
+);"
+1,table,appointments,"create table public.appointments (
+  id bigint generated always as identity not null,
+  user_id uuid not null,
+  lawyer_id uuid not null,
+  appointment_at timestamp with time zone not null,
+  consultation_type text not null,
+  reason text not null,
+  status text default 'pending'::text not null,
+  created_at timestamp with time zone default now(),
+  phone text,
+  case_type text,
+  city text,
+  evidence_paths text[] default '{}'::text[] not null,
+  proposed_at timestamp with time zone
+);"
+1,table,lawyer_applications,"create table public.lawyer_applications (
+  user_id uuid not null,
+  full_name text not null,
+  email text not null,
+  phone text not null,
+  bar_council_id text not null,
+  specializations text[] not null,
+  picture_path text,
+  status text default 'pending'::text not null,
+  rejection_reason text,
+  created_at timestamp with time zone default now(),
+  cnic_path text,
+  cnic text,
+  province text,
+  license_level text,
+  qualification text,
+  experience_years integer,
+  services text,
+  city text
+);"
+1,table,lawyer_directory,"create table public.lawyer_directory (
+  user_id uuid not null,
+  full_name text not null,
+  email text not null,
+  phone text not null,
+  specializations text[] not null,
+  picture_path text,
+  license_level text,
+  qualification text,
+  experience_years integer,
+  services text,
+  city text,
+  accepting_bookings boolean default true not null
+);"
+1,table,lawyer_hours,"create table public.lawyer_hours (
+  lawyer_id uuid not null,
+  day integer not null,
+  start_time time without time zone not null,
+  end_time time without time zone not null
+);"
+1,table,notifications,"create table public.notifications (
+  id bigint generated always as identity not null,
+  user_id uuid not null,
+  appointment_id bigint,
+  message text not null,
+  link text,
+  is_read boolean default false not null,
+  created_at timestamp with time zone default now()
+);"
+1,table,profiles,"create table public.profiles (
+  id uuid not null,
+  email text not null,
+  created_at timestamp with time zone default now(),
+  full_name text not null,
+  picture_path text,
+  blocked boolean default false not null
+);"
+1,table,reviews,"create table public.reviews (
+  id bigint generated always as identity not null,
+  appointment_id bigint not null,
+  user_id uuid not null,
+  lawyer_id uuid not null,
+  reviewer_name text,
+  rating integer not null,
+  comment text,
+  created_at timestamp with time zone default now()
+);"
+1,table,user_verifications,"create table public.user_verifications (
+  user_id uuid not null,
+  cnic text not null,
+  front_path text not null,
+  back_path text not null,
+  status text default 'pending'::text not null,
+  rejection_reason text,
+  created_at timestamp with time zone default now(),
+  phone text,
+  city text
+);"
+2,constraint,admins.admins_pkey,alter table admins add constraint admins_pkey PRIMARY KEY (user_id);
+2,constraint,admins.admins_user_id_fkey,alter table admins add constraint admins_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+2,constraint,appointments.appointments_lawyer_id_fkey,alter table appointments add constraint appointments_lawyer_id_fkey FOREIGN KEY (lawyer_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+2,constraint,appointments.appointments_pkey,alter table appointments add constraint appointments_pkey PRIMARY KEY (id);
+2,constraint,appointments.appointments_user_id_fkey,alter table appointments add constraint appointments_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+2,constraint,appointments.appt_case_type,"alter table appointments add constraint appt_case_type CHECK (((case_type IS NULL) OR (case_type = ANY (ARRAY['Estate Planning'::text, 'Personal Injury'::text, 'Family'::text, 'Immigration'::text, 'Employment'::text, 'Civil Rights'::text, 'Criminal Defense'::text, 'Tax'::text, 'Real Estate'::text, 'Intellectual Property (IP)'::text, 'Corporate'::text, 'Other'::text]))));"
+2,constraint,appointments.appt_city_length,alter table appointments add constraint appt_city_length CHECK ((char_length(city) <= 50));
+2,constraint,appointments.appt_max_3_files,"alter table appointments add constraint appt_max_3_files CHECK ((COALESCE(array_length(evidence_paths, 1), 0) <= 3));"
+2,constraint,appointments.appt_not_self,alter table appointments add constraint appt_not_self CHECK ((user_id <> lawyer_id));
+2,constraint,appointments.appt_phone_11,alter table appointments add constraint appt_phone_11 CHECK (((phone IS NULL) OR (phone ~ '^[0-9]{11}$'::text)));
+2,constraint,appointments.appt_reason_length,alter table appointments add constraint appt_reason_length CHECK (((char_length(reason) >= 3) AND (char_length(reason) <= 300)));
+2,constraint,appointments.appt_status,"alter table appointments add constraint appt_status CHECK ((status = ANY (ARRAY['pending'::text, 'accepted'::text, 'rejected'::text, 'cancelled'::text, 'completed'::text, 'expired'::text])));"
+2,constraint,appointments.appt_type,"alter table appointments add constraint appt_type CHECK ((consultation_type = ANY (ARRAY['In-person'::text, 'Phone call'::text])));"
+2,constraint,lawyer_applications.app_bar_format,"alter table lawyer_applications add constraint app_bar_format CHECK ((bar_council_id ~ '^[A-Za-z0-9/-]{3,20}$'::text));"
+2,constraint,lawyer_applications.app_bar_unique,"alter table lawyer_applications add constraint app_bar_unique UNIQUE (province, bar_council_id);"
+2,constraint,lawyer_applications.app_city_length,alter table lawyer_applications add constraint app_city_length CHECK (((city IS NULL) OR ((char_length(TRIM(BOTH FROM city)) >= 2) AND (char_length(TRIM(BOTH FROM city)) <= 50))));
+2,constraint,lawyer_applications.app_cnic_format,alter table lawyer_applications add constraint app_cnic_format CHECK (((cnic IS NULL) OR (cnic ~ '^[0-9]{5}-[0-9]{7}-[0-9]$'::text)));
+2,constraint,lawyer_applications.app_experience_range,alter table lawyer_applications add constraint app_experience_range CHECK (((experience_years >= 0) AND (experience_years <= 60)));
+2,constraint,lawyer_applications.app_license_length,alter table lawyer_applications add constraint app_license_length CHECK ((char_length(license_level) <= 100));
+2,constraint,lawyer_applications.app_name_letters,"alter table lawyer_applications add constraint app_name_letters CHECK ((full_name ~ '^[A-Za-z][A-Za-z .''-]{1,49}$'::text));"
+2,constraint,lawyer_applications.app_phone_11,alter table lawyer_applications add constraint app_phone_11 CHECK ((phone ~ '^[0-9]{11}$'::text));
+2,constraint,lawyer_applications.app_province_valid,"alter table lawyer_applications add constraint app_province_valid CHECK (((province IS NULL) OR (province = ANY (ARRAY['Punjab'::text, 'Sindh'::text, 'Khyber Pakhtunkhwa'::text, 'Balochistan'::text, 'Islamabad'::text, 'Gilgit-Baltistan'::text]))));"
+2,constraint,lawyer_applications.app_qualification_length,alter table lawyer_applications add constraint app_qualification_length CHECK ((char_length(qualification) <= 100));
+2,constraint,lawyer_applications.app_services_length,alter table lawyer_applications add constraint app_services_length CHECK ((char_length(services) <= 300));
+2,constraint,lawyer_applications.lawyer_applications_pkey,alter table lawyer_applications add constraint lawyer_applications_pkey PRIMARY KEY (user_id);
+2,constraint,lawyer_applications.lawyer_applications_status_check,"alter table lawyer_applications add constraint lawyer_applications_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'blocked'::text])));"
+2,constraint,lawyer_applications.lawyer_applications_user_id_fkey,alter table lawyer_applications add constraint lawyer_applications_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+2,constraint,lawyer_directory.dir_city_length,alter table lawyer_directory add constraint dir_city_length CHECK (((city IS NULL) OR ((char_length(TRIM(BOTH FROM city)) >= 2) AND (char_length(TRIM(BOTH FROM city)) <= 50))));
+2,constraint,lawyer_directory.dir_experience_range,alter table lawyer_directory add constraint dir_experience_range CHECK (((experience_years >= 0) AND (experience_years <= 60)));
+2,constraint,lawyer_directory.dir_follows_application,alter table lawyer_directory add constraint dir_follows_application FOREIGN KEY (user_id) REFERENCES lawyer_applications(user_id) ON DELETE CASCADE;
+2,constraint,lawyer_directory.dir_license_length,alter table lawyer_directory add constraint dir_license_length CHECK ((char_length(license_level) <= 100));
+2,constraint,lawyer_directory.dir_name_letters,"alter table lawyer_directory add constraint dir_name_letters CHECK ((full_name ~ '^[A-Za-z][A-Za-z .''-]{1,49}$'::text));"
+2,constraint,lawyer_directory.dir_phone_11,alter table lawyer_directory add constraint dir_phone_11 CHECK ((phone ~ '^[0-9]{11}$'::text));
+2,constraint,lawyer_directory.dir_qualification_length,alter table lawyer_directory add constraint dir_qualification_length CHECK ((char_length(qualification) <= 100));
+2,constraint,lawyer_directory.dir_services_length,alter table lawyer_directory add constraint dir_services_length CHECK ((char_length(services) <= 300));
+2,constraint,lawyer_directory.lawyer_directory_pkey,alter table lawyer_directory add constraint lawyer_directory_pkey PRIMARY KEY (user_id);
+2,constraint,lawyer_directory.lawyer_directory_user_id_fkey,alter table lawyer_directory add constraint lawyer_directory_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+2,constraint,lawyer_hours.hours_day,alter table lawyer_hours add constraint hours_day CHECK (((day >= 0) AND (day <= 6)));
+2,constraint,lawyer_hours.hours_order,alter table lawyer_hours add constraint hours_order CHECK ((start_time < end_time));
+2,constraint,lawyer_hours.lawyer_hours_lawyer_id_fkey,alter table lawyer_hours add constraint lawyer_hours_lawyer_id_fkey FOREIGN KEY (lawyer_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+2,constraint,lawyer_hours.lawyer_hours_pkey,"alter table lawyer_hours add constraint lawyer_hours_pkey PRIMARY KEY (lawyer_id, day);"
+2,constraint,notifications.notifications_appointment_id_fkey,alter table notifications add constraint notifications_appointment_id_fkey FOREIGN KEY (appointment_id) REFERENCES appointments(id) ON DELETE CASCADE;
+2,constraint,notifications.notifications_pkey,alter table notifications add constraint notifications_pkey PRIMARY KEY (id);
+2,constraint,notifications.notifications_user_id_fkey,alter table notifications add constraint notifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+2,constraint,profiles.profiles_id_fkey,alter table profiles add constraint profiles_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE;
+2,constraint,profiles.profiles_name_not_empty,alter table profiles add constraint profiles_name_not_empty CHECK ((length(TRIM(BOTH FROM full_name)) >= 2));
+2,constraint,profiles.profiles_pkey,alter table profiles add constraint profiles_pkey PRIMARY KEY (id);
+2,constraint,reviews.review_comment_length,alter table reviews add constraint review_comment_length CHECK (((comment IS NULL) OR (char_length(comment) <= 500)));
+2,constraint,reviews.review_rating,alter table reviews add constraint review_rating CHECK (((rating >= 1) AND (rating <= 5)));
+2,constraint,reviews.review_rating_1_to_5,alter table reviews add constraint review_rating_1_to_5 CHECK (((rating >= 1) AND (rating <= 5)));
+2,constraint,reviews.reviews_appointment_id_fkey,alter table reviews add constraint reviews_appointment_id_fkey FOREIGN KEY (appointment_id) REFERENCES appointments(id) ON DELETE CASCADE;
+2,constraint,reviews.reviews_appointment_id_key,alter table reviews add constraint reviews_appointment_id_key UNIQUE (appointment_id);
+2,constraint,reviews.reviews_lawyer_id_fkey,alter table reviews add constraint reviews_lawyer_id_fkey FOREIGN KEY (lawyer_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+2,constraint,reviews.reviews_pkey,alter table reviews add constraint reviews_pkey PRIMARY KEY (id);
+2,constraint,reviews.reviews_user_id_fkey,alter table reviews add constraint reviews_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+2,constraint,user_verifications.user_verifications_pkey,alter table user_verifications add constraint user_verifications_pkey PRIMARY KEY (user_id);
+2,constraint,user_verifications.user_verifications_user_id_fkey,alter table user_verifications add constraint user_verifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+2,constraint,user_verifications.ver_city_length,alter table user_verifications add constraint ver_city_length CHECK (((char_length(city) >= 2) AND (char_length(city) <= 50)));
+2,constraint,user_verifications.ver_cnic_format,alter table user_verifications add constraint ver_cnic_format CHECK ((cnic ~ '^[0-9]{5}-[0-9]{7}-[0-9]$'::text));
+2,constraint,user_verifications.ver_phone_11,alter table user_verifications add constraint ver_phone_11 CHECK ((phone ~ '^[0-9]{11}$'::text));
+2,constraint,user_verifications.ver_status,"alter table user_verifications add constraint ver_status CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])));"
+3,index,appt_no_double_booking,"CREATE UNIQUE INDEX appt_no_double_booking ON public.appointments USING btree (lawyer_id, appointment_at) WHERE (status = 'accepted'::text);"
+3,index,appt_no_duplicate_request,"CREATE UNIQUE INDEX appt_no_duplicate_request ON public.appointments USING btree (user_id, lawyer_id, appointment_at) WHERE (status = ANY (ARRAY['pending'::text, 'accepted'::text]));"
+3,index,notifications_by_user,"CREATE INDEX notifications_by_user ON public.notifications USING btree (user_id, created_at DESC);"
+3,index,ver_cnic_unique,CREATE UNIQUE INDEX ver_cnic_unique ON public.user_verifications USING btree (cnic);
+5,function,answer_proposal,"CREATE OR REPLACE FUNCTION public.answer_proposal(p_id bigint, p_accept boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  a appointments;
+  user_name text;
+begin
+  select * into a from appointments where id = p_id;
+  if a.id is null or a.user_id <> auth.uid() then
+    raise exception 'This is not your appointment.';
+  end if;
+  if a.proposed_at is null or a.status not in ('pending', 'accepted') then
+    raise exception 'There is no new time to answer.';
+  end if;
+
+  perform set_config('insaf.reschedule', 'on', true);
+  if p_accept then
+    if a.proposed_at <= now() then
+      raise exception 'The proposed time has already passed.';
+    end if;
+    if not slot_is_free(a.lawyer_id, a.proposed_at, a.id) then
+      raise exception 'The lawyer is no longer free at this time.';
+    end if;
+    update appointments
+    set appointment_at = a.proposed_at, status = 'accepted', proposed_at = null
+    where id = p_id;
+  else
+    update appointments set proposed_at = null where id = p_id;
+  end if;
+  perform set_config('insaf.reschedule', 'off', true);
+
+  select coalesce(full_name, email) into user_name from profiles where id = a.user_id;
+  insert into notifications (user_id, appointment_id, message, link)
+  values (a.lawyer_id, a.id,
+          coalesce(user_name, 'Your client') || case when p_accept then ' accepted' else ' declined' end
+            || ' the new time you proposed.',
+          '/lawyer/dashboard');
+end $function$
+;"
+5,function,check_lawyer_hours,"CREATE OR REPLACE FUNCTION public.check_lawyer_hours()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  local_time timestamp := new.appointment_at at time zone 'Asia/Karachi';
+begin
+  if exists (select 1 from lawyer_directory where user_id = new.lawyer_id and accepting_bookings = false) then
+    raise exception 'This lawyer is not taking new appointments right now.';
+  end if;
+
+  -- only check the hours if the lawyer has saved some
+  if exists (select 1 from lawyer_hours where lawyer_id = new.lawyer_id)
+     and not exists (
+       select 1 from lawyer_hours
+       where lawyer_id = new.lawyer_id
+         and day = extract(dow from local_time)
+         and local_time::time >= start_time
+         and local_time::time < end_time
+     ) then
+    raise exception 'This time is outside the lawyer''s working hours.';
+  end if;
+  return new;
+end $function$
+;"
+5,function,copy_contact_to_appointment,"CREATE OR REPLACE FUNCTION public.copy_contact_to_appointment()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  select phone, city into new.phone, new.city
+  from user_verifications where user_id = new.user_id;
+  return new;
+end $function$
+;"
+5,function,expire_old_requests,"CREATE OR REPLACE FUNCTION public.expire_old_requests()
+ RETURNS void
+ LANGUAGE sql
+AS $function$
+  update public.appointments
+  set status = 'expired'
+  where status = 'pending' and appointment_at <= now();
+$function$
+;"
+5,function,handle_new_user,"CREATE OR REPLACE FUNCTION public.handle_new_user()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.email_confirmed_at is not null then
+    begin
+      insert into public.profiles(id, email, full_name)
+      values (
+        new.id,
+        new.email,
+        coalesce(nullif(trim(new.raw_user_meta_data->>'full_name'), ''), split_part(new.email, '@', 1))
+      )
+      on conflict (id) do nothing;
+    exception when others then
+      raise warning 'profile insert failed: %', sqlerrm;
+    end;
+  end if;
+  return new;
+end $function$
+;"
+5,function,is_admin,"CREATE OR REPLACE FUNCTION public.is_admin()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (select 1 from admins where user_id = auth.uid())
+$function$
+;"
+5,function,lock_appointment_columns,"CREATE OR REPLACE FUNCTION public.lock_appointment_columns()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+begin
+  if auth.uid() is null then return new; end if;   -- edits in the Supabase dashboard are allowed
+  if current_setting('insaf.reschedule', true) = 'on' then return new; end if;   -- set by the functions below
+  new.user_id := old.user_id;
+  new.lawyer_id := old.lawyer_id;
+  new.appointment_at := old.appointment_at;
+  new.consultation_type := old.consultation_type;
+  new.reason := old.reason;
+  new.created_at := old.created_at;
+  new.phone := old.phone;
+  new.case_type := old.case_type;
+  new.city := old.city;
+  new.evidence_paths := old.evidence_paths;
+  new.proposed_at := old.proposed_at;
+  return new;
+end $function$
+;"
+5,function,lock_directory_columns,"CREATE OR REPLACE FUNCTION public.lock_directory_columns()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+begin
+  if auth.uid() is null then return new; end if;   -- admin edits in the dashboard are allowed
+  new.user_id := old.user_id;
+  new.full_name := old.full_name;
+  new.email := old.email;
+  return new;
+end $function$
+;"
+5,function,lock_profile_columns,"CREATE OR REPLACE FUNCTION public.lock_profile_columns()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if auth.uid() is null then return new; end if;   -- edits in the Supabase dashboard are allowed
+  new.id := old.id;
+  new.email := old.email;
+  new.created_at := old.created_at;
+  if not exists (select 1 from admins where user_id = auth.uid()) then
+    new.blocked := old.blocked;
+  end if;
+  if exists (select 1 from lawyer_applications where user_id = old.id) then
+    new.full_name := old.full_name;
+  end if;
+  if new.full_name is distinct from old.full_name
+     and new.full_name !~ '^[A-Za-z][A-Za-z .''-]{1,49}$' then
+    raise exception 'Name can have letters and spaces only (2 to 50 characters).';
+  end if;
+  return new;
+end $function$
+;"
+5,function,notify_appointment,"CREATE OR REPLACE FUNCTION public.notify_appointment()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  user_name text;
+  lawyer_name text;
+begin
+  if current_setting('insaf.reschedule', true) = 'on' then return new; end if;
+
+  select coalesce(full_name, email) into user_name from profiles where id = new.user_id;
+  select 'Adv. ' || full_name into lawyer_name from lawyer_directory where user_id = new.lawyer_id;
+  lawyer_name := coalesce(lawyer_name, 'Your lawyer');   -- the lawyer may have been removed by the admin
+
+  if tg_op = 'INSERT' then
+    insert into notifications (user_id, appointment_id, message, link)
+    values (new.lawyer_id, new.id, 'New appointment request from ' || coalesce(user_name, 'a user') || '.', '/lawyer/dashboard');
+    return new;
+  end if;
+
+  if new.status = old.status then return new; end if;
+
+  if new.status = 'accepted' then
+    insert into notifications (user_id, appointment_id, message, link)
+    values (new.user_id, new.id, lawyer_name || ' accepted your appointment.', '/dashboard/appointments');
+
+  elsif new.status = 'rejected' then
+    insert into notifications (user_id, appointment_id, message, link)
+    values (new.user_id, new.id, lawyer_name || ' rejected your appointment request.', '/dashboard/appointments');
+
+  elsif new.status = 'completed' then
+    insert into notifications (user_id, appointment_id, message, link)
+    values (new.user_id, new.id, lawyer_name || ' marked your appointment as completed.', '/dashboard/appointments');
+
+  elsif new.status = 'cancelled' then
+    -- tell the other side: if the user cancelled, tell the lawyer, otherwise tell the user
+    if auth.uid() = new.user_id then
+      insert into notifications (user_id, appointment_id, message, link)
+      values (new.lawyer_id, new.id, coalesce(user_name, 'A user') || ' cancelled their appointment.', '/lawyer/dashboard');
+    else
+      insert into notifications (user_id, appointment_id, message, link)
+      values (new.user_id, new.id, lawyer_name || ' cancelled your appointment.', '/dashboard/appointments');
+    end if;
+  end if;
+
+  return new;
+end $function$
+;"
+5,function,notify_cnic,"CREATE OR REPLACE FUNCTION public.notify_cnic()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.status = old.status then return new; end if;
+
+  if new.status = 'approved' then
+    insert into notifications (user_id, message, link)
+    values (new.user_id, 'Your CNIC is verified. You can now book appointments.', '/dashboard/verify');
+  elsif new.status = 'rejected' then
+    insert into notifications (user_id, message, link)
+    values (new.user_id, 'Your CNIC was rejected. Reason: ' || coalesce(new.rejection_reason, 'not given'), '/dashboard/verify');
+  end if;
+
+  return new;
+end $function$
+;"
+5,function,propose_time,"CREATE OR REPLACE FUNCTION public.propose_time(p_id bigint, p_time timestamp with time zone)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  a appointments;
+  lawyer_name text;
+begin
+  select * into a from appointments where id = p_id;
+  if a.id is null or a.lawyer_id <> auth.uid() then
+    raise exception 'This is not your appointment.';
+  end if;
+  if a.status not in ('pending', 'accepted') then
+    raise exception 'Only pending or accepted appointments can get a new time.';
+  end if;
+  if p_time <= now() then
+    raise exception 'Pick a time in the future.';
+  end if;
+  if not slot_is_free(a.lawyer_id, p_time, a.id) then
+    raise exception 'You already have an accepted appointment within 1 hour of this time.';
+  end if;
+
+  perform set_config('insaf.reschedule', 'on', true);
+  update appointments set proposed_at = p_time where id = p_id;
+  perform set_config('insaf.reschedule', 'off', true);
+
+  select 'Adv. ' || full_name into lawyer_name from lawyer_directory where user_id = a.lawyer_id;
+  insert into notifications (user_id, appointment_id, message, link)
+  values (a.user_id, a.id, coalesce(lawyer_name, 'Your lawyer') || ' proposed a new time for your appointment.', '/dashboard/appointments');
+end $function$
+;"
+5,function,set_reviewer_name,"CREATE OR REPLACE FUNCTION public.set_reviewer_name()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  new.reviewer_name := (select full_name from profiles where id = new.user_id);
+  new.created_at := now();
+  return new;
+end $function$
+;"
+5,function,slot_is_free,"CREATE OR REPLACE FUNCTION public.slot_is_free(p_lawyer uuid, p_time timestamp with time zone, p_skip bigint DEFAULT NULL::bigint)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select not exists (
+    select 1 from appointments
+    where lawyer_id = p_lawyer and status = 'accepted'
+      and id is distinct from p_skip              -- don't compare an appointment with itself
+      and appointment_at > p_time - interval '1 hour'
+      and appointment_at < p_time + interval '1 hour'
+  )
+$function$
+;"
+5,function,sync_application_from_directory,"CREATE OR REPLACE FUNCTION public.sync_application_from_directory()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  update lawyer_applications
+  set phone = new.phone,
+      specializations = new.specializations,
+      picture_path = new.picture_path,
+      qualification = new.qualification,
+      license_level = new.license_level,
+      experience_years = new.experience_years,
+      services = new.services,
+      city = new.city
+  where user_id = new.user_id;
+  return new;
+end $function$
+;"
+6,trigger,appointments.appointment_contact,CREATE TRIGGER appointment_contact BEFORE INSERT ON public.appointments FOR EACH ROW EXECUTE FUNCTION copy_contact_to_appointment();
+6,trigger,appointments.appointment_hours,CREATE TRIGGER appointment_hours BEFORE INSERT ON public.appointments FOR EACH ROW EXECUTE FUNCTION check_lawyer_hours();
+6,trigger,appointments.appointment_lock,CREATE TRIGGER appointment_lock BEFORE UPDATE ON public.appointments FOR EACH ROW EXECUTE FUNCTION lock_appointment_columns();
+6,trigger,appointments.appointment_notify,CREATE TRIGGER appointment_notify AFTER INSERT OR UPDATE OF status ON public.appointments FOR EACH ROW EXECUTE FUNCTION notify_appointment();
+6,trigger,lawyer_directory.directory_lock,CREATE TRIGGER directory_lock BEFORE UPDATE ON public.lawyer_directory FOR EACH ROW EXECUTE FUNCTION lock_directory_columns();
+6,trigger,lawyer_directory.directory_sync,CREATE TRIGGER directory_sync AFTER UPDATE ON public.lawyer_directory FOR EACH ROW EXECUTE FUNCTION sync_application_from_directory();
+6,trigger,profiles.profile_lock,CREATE TRIGGER profile_lock BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION lock_profile_columns();
+6,trigger,reviews.review_name,CREATE TRIGGER review_name BEFORE INSERT ON public.reviews FOR EACH ROW EXECUTE FUNCTION set_reviewer_name();
+6,trigger,reviews.review_set_name,CREATE TRIGGER review_set_name BEFORE INSERT ON public.reviews FOR EACH ROW EXECUTE FUNCTION set_reviewer_name();
+6,trigger,user_verifications.cnic_notify,CREATE TRIGGER cnic_notify AFTER UPDATE OF status ON public.user_verifications FOR EACH ROW EXECUTE FUNCTION notify_cnic();
+6,trigger,users.on_auth_user_created,CREATE TRIGGER on_auth_user_created AFTER INSERT OR UPDATE OF email_confirmed_at ON auth.users FOR EACH ROW EXECUTE FUNCTION handle_new_user();
+7,rls,admins,alter table public.admins enable row level security;
+7,rls,appointments,alter table public.appointments enable row level security;
+7,rls,lawyer_applications,alter table public.lawyer_applications enable row level security;
+7,rls,lawyer_directory,alter table public.lawyer_directory enable row level security;
+7,rls,lawyer_hours,alter table public.lawyer_hours enable row level security;
+7,rls,notifications,alter table public.notifications enable row level security;
+7,rls,profiles,alter table public.profiles enable row level security;
+7,rls,reviews,alter table public.reviews enable row level security;
+7,rls,user_verifications,alter table public.user_verifications enable row level security;
+8,policy,public.admins.check own admin row,"create policy ""check own admin row"" on public.admins as PERMISSIVE for SELECT to authenticated using ((user_id = auth.uid()));"
+8,policy,public.appointments.book own appointment,"create policy ""book own appointment"" on public.appointments as PERMISSIVE for INSERT to authenticated with check (((user_id = auth.uid()) AND (status = 'pending'::text) AND (appointment_at > now()) AND (EXISTS ( SELECT 1
+   FROM lawyer_directory d
+  WHERE (d.user_id = appointments.lawyer_id))) AND (EXISTS ( SELECT 1
+   FROM user_verifications v
+  WHERE ((v.user_id = auth.uid()) AND (v.status = 'approved'::text)))) AND (phone IS NOT NULL) AND (case_type IS NOT NULL) AND slot_is_free(lawyer_id, appointment_at)));"
+8,policy,public.appointments.lawyer updates appointment,"create policy ""lawyer updates appointment"" on public.appointments as PERMISSIVE for UPDATE to authenticated using (((lawyer_id = auth.uid()) AND (status = ANY (ARRAY['pending'::text, 'accepted'::text])))) with check (((lawyer_id = auth.uid()) AND (status = ANY (ARRAY['accepted'::text, 'rejected'::text, 'cancelled'::text, 'completed'::text])) AND ((status <> 'accepted'::text) OR slot_is_free(lawyer_id, appointment_at, id))));"
+8,policy,public.appointments.see own appointments,"create policy ""see own appointments"" on public.appointments as PERMISSIVE for SELECT to authenticated using (((user_id = auth.uid()) OR (lawyer_id = auth.uid())));"
+8,policy,public.appointments.user cancels appointment,"create policy ""user cancels appointment"" on public.appointments as PERMISSIVE for UPDATE to authenticated using (((user_id = auth.uid()) AND (status = ANY (ARRAY['pending'::text, 'accepted'::text])))) with check (((user_id = auth.uid()) AND (status = 'cancelled'::text)));"
+8,policy,public.lawyer_applications.admin decides,"create policy ""admin decides"" on public.lawyer_applications as PERMISSIVE for UPDATE to authenticated using (is_admin());"
+8,policy,public.lawyer_applications.admin deletes application,"create policy ""admin deletes application"" on public.lawyer_applications as PERMISSIVE for DELETE to authenticated using (is_admin());"
+8,policy,public.lawyer_applications.edit pending application,"create policy ""edit pending application"" on public.lawyer_applications as PERMISSIVE for UPDATE to authenticated using (((user_id = auth.uid()) AND (status = 'pending'::text))) with check (((user_id = auth.uid()) AND (status = 'pending'::text)));"
+8,policy,public.lawyer_applications.read own application or admin,"create policy ""read own application or admin"" on public.lawyer_applications as PERMISSIVE for SELECT to authenticated using (((user_id = auth.uid()) OR is_admin()));"
+8,policy,public.lawyer_applications.reapply after rejection,"create policy ""reapply after rejection"" on public.lawyer_applications as PERMISSIVE for UPDATE to authenticated using (((user_id = auth.uid()) AND (status = 'rejected'::text))) with check (((user_id = auth.uid()) AND (status = 'pending'::text)));"
+8,policy,public.lawyer_applications.submit own application,"create policy ""submit own application"" on public.lawyer_applications as PERMISSIVE for INSERT to authenticated with check (((user_id = auth.uid()) AND (status = 'pending'::text)));"
+8,policy,public.lawyer_directory.admin adds lawyer,"create policy ""admin adds lawyer"" on public.lawyer_directory as PERMISSIVE for INSERT to authenticated with check (is_admin());"
+8,policy,public.lawyer_directory.admin removes lawyer,"create policy ""admin removes lawyer"" on public.lawyer_directory as PERMISSIVE for DELETE to authenticated using (is_admin());"
+8,policy,public.lawyer_directory.anyone logged in sees lawyers,"create policy ""anyone logged in sees lawyers"" on public.lawyer_directory as PERMISSIVE for SELECT to authenticated using (true);"
+8,policy,public.lawyer_directory.lawyer edits own directory row,"create policy ""lawyer edits own directory row"" on public.lawyer_directory as PERMISSIVE for UPDATE to authenticated using ((user_id = auth.uid())) with check ((user_id = auth.uid()));"
+8,policy,public.lawyer_hours.lawyer adds own hours,"create policy ""lawyer adds own hours"" on public.lawyer_hours as PERMISSIVE for INSERT to authenticated with check ((lawyer_id = auth.uid()));"
+8,policy,public.lawyer_hours.lawyer removes own hours,"create policy ""lawyer removes own hours"" on public.lawyer_hours as PERMISSIVE for DELETE to authenticated using ((lawyer_id = auth.uid()));"
+8,policy,public.lawyer_hours.logged in users see hours,"create policy ""logged in users see hours"" on public.lawyer_hours as PERMISSIVE for SELECT to authenticated using (true);"
+8,policy,public.notifications.mark own notifications read,"create policy ""mark own notifications read"" on public.notifications as PERMISSIVE for UPDATE to authenticated using ((user_id = auth.uid())) with check ((user_id = auth.uid()));"
+8,policy,public.notifications.read own notifications,"create policy ""read own notifications"" on public.notifications as PERMISSIVE for SELECT to authenticated using ((user_id = auth.uid()));"
+8,policy,public.profiles.admin edits profiles,"create policy ""admin edits profiles"" on public.profiles as PERMISSIVE for UPDATE to authenticated using ((EXISTS ( SELECT 1
+   FROM admins
+  WHERE (admins.user_id = auth.uid())))) with check ((EXISTS ( SELECT 1
+   FROM admins
+  WHERE (admins.user_id = auth.uid()))));"
+8,policy,public.profiles.edit own profile,"create policy ""edit own profile"" on public.profiles as PERMISSIVE for UPDATE to authenticated using ((id = auth.uid())) with check ((id = auth.uid()));"
+8,policy,public.profiles.lawyer sees own clients,"create policy ""lawyer sees own clients"" on public.profiles as PERMISSIVE for SELECT to authenticated using ((EXISTS ( SELECT 1
+   FROM appointments a
+  WHERE ((a.user_id = profiles.id) AND (a.lawyer_id = auth.uid())))));"
+8,policy,public.profiles.own profile or admin,"create policy ""own profile or admin"" on public.profiles as PERMISSIVE for SELECT to authenticated using (((id = auth.uid()) OR is_admin()));"
+8,policy,public.reviews.logged in users read reviews,"create policy ""logged in users read reviews"" on public.reviews as PERMISSIVE for SELECT to authenticated using (true);"
+8,policy,public.reviews.review own completed appointment,"create policy ""review own completed appointment"" on public.reviews as PERMISSIVE for INSERT to authenticated with check (((user_id = auth.uid()) AND (EXISTS ( SELECT 1
+   FROM appointments a
+  WHERE ((a.id = reviews.appointment_id) AND (a.user_id = auth.uid()) AND (a.lawyer_id = reviews.lawyer_id) AND (a.status = 'completed'::text))))));"
+8,policy,public.user_verifications.admin decides cnic,"create policy ""admin decides cnic"" on public.user_verifications as PERMISSIVE for UPDATE to authenticated using (is_admin());"
+8,policy,public.user_verifications.read own cnic or admin,"create policy ""read own cnic or admin"" on public.user_verifications as PERMISSIVE for SELECT to authenticated using (((user_id = auth.uid()) OR is_admin()));"
+8,policy,public.user_verifications.resubmit cnic after rejection,"create policy ""resubmit cnic after rejection"" on public.user_verifications as PERMISSIVE for UPDATE to authenticated using (((user_id = auth.uid()) AND (status = 'rejected'::text))) with check (((user_id = auth.uid()) AND (status = 'pending'::text) AND (phone IS NOT NULL) AND (city IS NOT NULL)));"
+8,policy,public.user_verifications.submit own cnic,"create policy ""submit own cnic"" on public.user_verifications as PERMISSIVE for INSERT to authenticated with check (((user_id = auth.uid()) AND (status = 'pending'::text) AND (phone IS NOT NULL) AND (city IS NOT NULL)));"
+8,policy,storage.objects.admin deletes cnic,"create policy ""admin deletes cnic"" on storage.objects as PERMISSIVE for DELETE to authenticated using (((bucket_id = 'cnic-images'::text) AND is_admin()));"
+8,policy,storage.objects.admin deletes pictures,"create policy ""admin deletes pictures"" on storage.objects as PERMISSIVE for DELETE to authenticated using (((bucket_id = 'lawyer-pictures'::text) AND is_admin()));"
+8,policy,storage.objects.admin reads cnic,"create policy ""admin reads cnic"" on storage.objects as PERMISSIVE for SELECT to authenticated using (((bucket_id = 'cnic-images'::text) AND is_admin()));"
+8,policy,storage.objects.update own picture,"create policy ""update own picture"" on storage.objects as PERMISSIVE for UPDATE to authenticated using (((bucket_id = 'lawyer-pictures'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)));"
+8,policy,storage.objects.upload own cnic,"create policy ""upload own cnic"" on storage.objects as PERMISSIVE for INSERT to authenticated with check (((bucket_id = 'cnic-images'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)));"
+8,policy,storage.objects.upload own evidence,"create policy ""upload own evidence"" on storage.objects as PERMISSIVE for INSERT to authenticated with check (((bucket_id = 'appointment-files'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)));"
+8,policy,storage.objects.upload own picture,"create policy ""upload own picture"" on storage.objects as PERMISSIVE for INSERT to authenticated with check (((bucket_id = 'lawyer-pictures'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)));"
+8,policy,storage.objects.user or lawyer reads evidence,"create policy ""user or lawyer reads evidence"" on storage.objects as PERMISSIVE for SELECT to authenticated using (((bucket_id = 'appointment-files'::text) AND (((storage.foldername(name))[1] = (auth.uid())::text) OR (EXISTS ( SELECT 1
+   FROM appointments a
+  WHERE ((a.lawyer_id = auth.uid()) AND (objects.name = ANY (a.evidence_paths))))))));"
+9,bucket,appointment-files,"insert into storage.buckets (id, name, public) values ('appointment-files', 'appointment-files', false);"
+9,bucket,cnic-images,"insert into storage.buckets (id, name, public) values ('cnic-images', 'cnic-images', false);"
+9,bucket,lawyer-pictures,"insert into storage.buckets (id, name, public) values ('lawyer-pictures', 'lawyer-pictures', true);"

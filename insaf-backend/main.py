@@ -1,4 +1,5 @@
 import os, json, smtplib, urllib.request
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 from email.message import EmailMessage
 from fastapi import FastAPI, Header, HTTPException
@@ -25,6 +26,13 @@ app.add_middleware(
 def get(path, token):
     headers = {"apikey": ANON, "Authorization": f"Bearer {token}"}
     with urllib.request.urlopen(urllib.request.Request(URL + path, headers=headers)) as r:
+        return json.load(r)
+
+# call a Supabase function (rpc) as the logged-in caller
+def rpc(name, token, data):
+    headers = {"apikey": ANON, "Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    req = urllib.request.Request(URL + "/rest/v1/rpc/" + name, data=json.dumps(data).encode(), headers=headers)
+    with urllib.request.urlopen(req) as r:
         return json.load(r)
 
 class Body(BaseModel):
@@ -67,3 +75,112 @@ def notify(body: Body, authorization: str = Header(...)):
         print("EMAIL FAILED:", e)
         raise HTTPException(500, "Email failed")
     return {"sent": True}
+
+
+# ---------- appointment emails ----------
+PKT = timezone(timedelta(hours=5))   # Pakistan time (no daylight saving)
+
+def show_time(iso):
+    return datetime.fromisoformat(iso).astimezone(PKT).strftime("%a %d %b %Y, %I:%M %p")
+
+def send_email(to, subject, text):
+    m = EmailMessage()
+    m["Subject"], m["From"], m["To"] = subject, GMAIL, to
+    m.set_content(text)
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465) as s:
+        s.login(GMAIL, GMAIL_PASS)
+        s.send_message(m)
+
+class ApptBody(BaseModel):
+    appointment_id: int
+    event: str   # booked, accepted, rejected, cancelled, proposed, time_accepted, time_declined
+
+@app.post("/appointment-email")
+def appointment_email(body: ApptBody, authorization: str = Header(...)):
+    token = authorization.replace("Bearer ", "")
+    try:
+        caller = get("/auth/v1/user", token)
+        # Supabase rules only show an appointment to its own user and lawyer
+        rows = get(f"/rest/v1/appointments?id=eq.{body.appointment_id}"
+                   "&select=user_id,lawyer_id,appointment_at,proposed_at,status", token)
+        a = rows[0]
+        user = get(f"/rest/v1/profiles?id=eq.{a['user_id']}&select=full_name,email", token)[0]
+        lawyer = get(f"/rest/v1/lawyer_directory?user_id=eq.{a['lawyer_id']}&select=full_name,email", token)[0]
+    except Exception as e:
+        print("SUPABASE CHECK FAILED:", e)
+        raise HTTPException(404, "Appointment not found")
+
+    by_user = caller["id"] == a["user_id"]
+    user_name = user["full_name"] or user["email"]
+    lawyer_name = "Adv. " + lawyer["full_name"]
+    when = show_time(a["appointment_at"])
+    ev = body.event
+
+    # who gets the email and what it says. The event must match the appointment as it is now.
+    if ev == "booked" and by_user and a["status"] == "pending":
+        to, subject = lawyer, "INSAF: New appointment request"
+        text = f"{user_name} requested an appointment on {when}.\nOpen your INSAF dashboard to accept or reject it."
+    elif ev in ("accepted", "rejected") and not by_user and a["status"] == ev:
+        to, subject = user, f"INSAF: Your appointment was {ev}"
+        text = f"{lawyer_name} {ev} your appointment on {when}."
+    elif ev == "cancelled" and a["status"] == "cancelled":
+        to = lawyer if by_user else user
+        who = user_name if by_user else lawyer_name
+        subject = "INSAF: Appointment cancelled"
+        text = f"{who} cancelled the appointment on {when}."
+    elif ev == "proposed" and not by_user and a["proposed_at"]:
+        to, subject = user, "INSAF: New time proposed for your appointment"
+        text = (f"{lawyer_name} proposed a new time: {show_time(a['proposed_at'])}\n"
+                f"(the current time is {when}).\nOpen My appointments on INSAF to accept or decline it.")
+    elif ev in ("time_accepted", "time_declined") and by_user:
+        answer, now = ("accepted", "is now") if ev == "time_accepted" else ("declined", "stays")
+        to, subject = lawyer, f"INSAF: New time {answer}"
+        text = f"{user_name} {answer} the new time you proposed. The appointment {now} on {when}."
+    else:
+        raise HTTPException(400, "This email does not match the appointment")
+
+    try:
+        send_email(to["email"], subject, f"Dear {to['full_name'] or 'user'},\n\n{text}\n\nINSAF Team")
+    except Exception as e:
+        print("EMAIL FAILED:", e)
+        raise HTTPException(500, "Email failed")
+    return {"sent": True}
+
+
+# ---------- admin blocks a lawyer ----------
+class BlockBody(BaseModel):
+    lawyer_id: UUID
+    reason: str
+
+@app.post("/block-lawyer")
+def block_lawyer(body: BlockBody, authorization: str = Header(...)):
+    token = authorization.replace("Bearer ", "")
+    # block_lawyer (lawyer_block.sql) checks the caller is an admin, saves the block,
+    # cancels the lawyer's pending requests and returns who must get an email
+    try:
+        res = rpc("block_lawyer", token, {"p_lawyer": str(body.lawyer_id), "p_reason": body.reason})
+    except Exception as e:
+        print("BLOCK FAILED:", e)
+        detail = json.load(e).get("message", "Not blocked") if hasattr(e, "read") else "Not blocked"
+        raise HTTPException(400, detail)
+
+    lawyer = res["lawyer"]
+    emails = [(lawyer["email"], "INSAF: Your lawyer account was blocked",
+               f"Dear {lawyer['full_name']},\n\nYour lawyer account on INSAF was blocked by the admin.\n"
+               f"Reason: {body.reason.strip()}\n\nYour pending appointment requests were cancelled.\n"
+               "If you think this is a mistake, please contact insaf.team3@gmail.com.\n\nINSAF Team")]
+    for u in res["users"]:
+        emails.append((u["email"], "INSAF: Appointment request cancelled",
+                       f"Dear {u['full_name'] or 'user'},\n\nYour appointment request with Adv. {lawyer['full_name']} "
+                       f"on {show_time(u['appointment_at'])} was cancelled because the lawyer is no longer available on INSAF.\n"
+                       "You can book another lawyer on INSAF.\n\nINSAF Team"))
+
+    # the block is already saved, so a failed email only gets counted
+    failed = 0
+    for to, subject, text in emails:
+        try:
+            send_email(to, subject, text)
+        except Exception as e:
+            print("EMAIL FAILED:", e)
+            failed += 1
+    return {"cancelled": len(res["users"]), "failed": failed}

@@ -16,6 +16,9 @@ export default function AppointmentPopup({ appt, title, email, onClose, children
 
         <div className="appt-details">
           <p><small>Date and time</small>{showDateTime(appt.appointment_at)}</p>
+          {appt.proposed_at && (appt.status === 'pending' || appt.status === 'accepted') && (
+            <p><small>Proposed new time</small>{showDateTime(appt.proposed_at)}</p>
+          )}
           <p><small>Consultation type</small>{appt.consultation_type}</p>
           <p><small>Case type</small>{appt.case_type || '-'}</p>
           {appt.city && <p><small>City</small>{appt.city}</p>}

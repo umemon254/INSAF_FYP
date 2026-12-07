@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { supabase, showDateTime } from '@/lib/supabase'
+import { supabase, showDateTime, appointmentEmail } from '@/lib/supabase'
 import AppointmentPopup from '../../AppointmentPopup'
 
 // My appointments: every booking this user made, newest date first
@@ -62,11 +62,25 @@ export default function MyAppointments() {
     setReviewMsg("Thank you. Your review is now on the lawyer's profile.")
   }
 
+  // the lawyer proposed a new time that the user has not answered yet
+  const hasProposal = (a: any) => a.proposed_at && (a.status === 'pending' || a.status === 'accepted')
+
+  // accept: the appointment moves to the new time. Decline: the original time stays.
+  async function answer(a: any, accept: boolean) {
+    setMsg('')
+    setOpen(null)
+    const r = await supabase.rpc('answer_proposal', { p_id: a.id, p_accept: accept })
+    if (r.error) return setMsg(r.error.message)
+    appointmentEmail(a.id, accept ? 'time_accepted' : 'time_declined')   // email the lawyer
+    load()
+  }
+
   async function cancel(id: number) {
     if (!confirm('Cancel this appointment?')) return
     const r = await supabase.from('appointments').update({ status: 'cancelled' }).eq('id', id).select()
     if (r.error) return setMsg(r.error.message)
     if (!r.data?.length) return setMsg('Could not cancel. It may already be rejected or completed.')
+    appointmentEmail(id, 'cancelled')   // email the lawyer
     setOpen(null)
     load()
   }
@@ -90,11 +104,18 @@ export default function MyAppointments() {
               <b>{lawyerNames[a.lawyer_id] ? `Adv. ${lawyerNames[a.lawyer_id]}` : 'Lawyer no longer listed'}</b>
               <small>{showDateTime(a.appointment_at)} · {a.consultation_type}</small>
               <p>{a.reason}</p>
+              {hasProposal(a) && <p className="ld-msg ok">The lawyer proposed a new time: {showDateTime(a.proposed_at)}</p>}
             </div>
             <div className="appt-side">
               <span className={`appt-status ${a.status}`}>{a.status}</span>
               {/* clicking the row opens the popup, where the review form is */}
               {canReview(a) && <button className="ghost">Rate lawyer</button>}
+              {hasProposal(a) && (
+                <div className="ap-actions" onClick={e => e.stopPropagation()}>
+                  <button onClick={() => answer(a, true)}>Accept new time</button>
+                  <button className="ghost" onClick={() => answer(a, false)}>Decline</button>
+                </div>
+              )}
               {(a.status === 'pending' || a.status === 'accepted') && (
                 <button className="ghost" onClick={e => { e.stopPropagation(); cancel(a.id) }}>Cancel</button>
               )}
@@ -106,6 +127,13 @@ export default function MyAppointments() {
       {open && (
         <AppointmentPopup appt={open} onClose={() => setOpen(null)}
           title={lawyerNames[open.lawyer_id] ? `Adv. ${lawyerNames[open.lawyer_id]}` : 'Lawyer no longer listed'}>
+          {hasProposal(open) && (
+            <>
+              <p className="ld-msg ok">The lawyer proposed a new time: {showDateTime(open.proposed_at)}</p>
+              <button onClick={() => answer(open, true)}>Accept new time</button>
+              <button className="ghost" onClick={() => answer(open, false)}>Decline</button>
+            </>
+          )}
           {(open.status === 'pending' || open.status === 'accepted') && (
             <button className="danger" onClick={() => cancel(open.id)}>Cancel appointment</button>
           )}

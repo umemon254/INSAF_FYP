@@ -1,0 +1,23 @@
+Workplace Harassment Act 2010 (harassment_act_2010.pdf)
+  pages: 15, characters read: 25951
+  removed: 44 page numbers, 14 headers/footers, 12 amendment footnotes
+  fixed text missing from the PDF in section 6
+  fixed text missing from the PDF in section 7
+  sections: 13 (first 1, last 13)
+  found: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
+PECA 2016 (peca_2016.pdf)
+  pages: 39, characters read: 99621
+  removed: 80 page numbers, 24 amendment footnotes
+  cut at line 1389: 'RGN: Dated 07-02-2025'
+  sections: 92 (first 1, last 55)
+  found: 1, 2, 2A, 2B, 2C, 2D, 2E, 2F, 2G, 2H, 2I, 2J, 2K, 2L, 2M, 2N, 2O, 2P, 2Q, 2R, 2S, 2T, 2U, 2V, 2W, 2X, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 22A, 22B, 22C, 23, 24, 24A, 25, 26, 26A, 27, 28, 29, 30, 30A, 30B, 30C, 30D, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 43A, 44, 45, 45A, 46, 47, 48, 49, 50, 50A, 51, 51A, 52, 53, 54, 55
+CrPC 1898 (crpc_1898.pdf)
+  pages: 307, characters read: 759002
+  removed: 1268 page numbers, 927 amendment footnotes
+  sections: 5 (first 22A, last 498)
+PPC 1860 (ppc_1860.pdf)
+  pages: 182, characters read: 558042
+  removed: 247 page numbers, 654 contents lines, 209 amendment footnotes
+  sections: 5 (first 354, last 509)
+
+TOTAL records: 118

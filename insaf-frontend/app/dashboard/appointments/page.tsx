@@ -102,7 +102,7 @@ export default function MyAppointments() {
             <div>
               {/* a lawyer missing from the directory was removed or blocked by the admin */}
               <b>{lawyerNames[a.lawyer_id] ? `Adv. ${lawyerNames[a.lawyer_id]}` : 'Lawyer no longer listed'}</b>
-              <small>{showDateTime(a.appointment_at)} · {a.consultation_type}</small>
+              <small>{showDateTime(a.appointment_at)}{a.time_changed && <span className="new-time">New time</span>} · {a.consultation_type}</small>
               <p>{a.reason}</p>
               {hasProposal(a) && <p className="ld-msg ok">The lawyer proposed a new time: {showDateTime(a.proposed_at)}</p>}
             </div>
@@ -139,7 +139,7 @@ export default function MyAppointments() {
           )}
           {canReview(open) && (
             <div className="rv-form">
-              <p className="ld-label">Rate this lawyer</p>
+              <p className="ld-label">Rate this lawyer <span className="req">*</span></p>
               <div className="rv-pick">
                 {[1, 2, 3, 4, 5].map(n => (
                   <button key={n} className={n <= rating ? 'on' : ''} aria-label={`${n} stars`} onClick={() => setRating(n)}>★</button>

@@ -39,14 +39,14 @@ export default function ForgotPassword() {
     <div className="auth">
       <Link href="/" className="auth-brand"><img src="/insaf-logo.svg" alt="" />INSAF</Link>
       <h1>Forgot Password</h1>
-      <input placeholder="Email" value={email} disabled={sent} onChange={e => setEmail(e.target.value)} />
+      <input placeholder="Email *" value={email} disabled={sent} onChange={e => setEmail(e.target.value)} />
       {!sent ? (
         <button onClick={sendCode}>Send code</button>
       ) : (
         <>
-          <input placeholder="Code from email" value={code} onChange={e => setCode(e.target.value)} />
+          <input placeholder="Code from email *" value={code} onChange={e => setCode(e.target.value)} />
           <div className="pw">
-            <input type={show ? 'text' : 'password'} placeholder="New password" value={pass}
+            <input type={show ? 'text' : 'password'} placeholder="New password *" value={pass}
               onChange={e => setPass(e.target.value)} />
             <button type="button" className={show ? 'eye off' : 'eye'}
               onClick={() => setShow(!show)} aria-label="Show or hide password" />

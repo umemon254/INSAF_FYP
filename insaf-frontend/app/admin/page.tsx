@@ -411,7 +411,7 @@ export default function Admin() {
                   ? 'Their application, directory entry, photo and CNIC file will be deleted. They can apply again later.'
                   : 'They will be hidden from the directory and cannot apply again until you unblock them. Their pending appointment requests will be cancelled, and they and those users get a notification and an email.'}</p>
                 {confirm === 'block' && (
-                  <input placeholder="Reason for blocking (sent to the lawyer)" value={blockReason} maxLength={300}
+                  <input placeholder="Reason for blocking (sent to the lawyer) *" value={blockReason} maxLength={300}
                     onChange={e => setBlockReason(e.target.value)} />
                 )}
                 <button className="danger" disabled={busy}

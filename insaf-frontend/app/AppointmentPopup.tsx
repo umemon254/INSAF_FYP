@@ -15,7 +15,7 @@ export default function AppointmentPopup({ appt, title, email, onClose, children
         </div>
 
         <div className="appt-details">
-          <p><small>Date and time</small>{showDateTime(appt.appointment_at)}</p>
+          <p><small>Date and time</small>{showDateTime(appt.appointment_at)}{appt.time_changed && <span className="new-time">New time</span>}</p>
           {appt.proposed_at && (appt.status === 'pending' || appt.status === 'accepted') && (
             <p><small>Proposed new time</small>{showDateTime(appt.proposed_at)}</p>
           )}
@@ -25,6 +25,9 @@ export default function AppointmentPopup({ appt, title, email, onClose, children
           {appt.phone && <p><small>Client phone</small>{appt.phone}</p>}
           {email && <p><small>Email</small>{email}</p>}
           <p className="ld-full"><small>Reason</small>{appt.reason}</p>
+          {appt.status === 'rejected' && appt.reject_reason && (
+            <p className="ld-full"><small>Reason for rejecting</small>{appt.reject_reason}</p>
+          )}
         </div>
 
         {children}

@@ -1,4 +1,3 @@
-
 'use client'
 
 import { useEffect, useState } from 'react'
@@ -160,7 +159,7 @@ export default function Login() {
           <input
             type="email"
             name="email"
-            placeholder="Email"
+            placeholder="Email *"
             autoComplete="username"
             value={email}
             onChange={e => setEmail(e.target.value)}
@@ -170,7 +169,7 @@ export default function Login() {
             <input
               type={show ? 'text' : 'password'}
               name="password"
-              placeholder="Password"
+              placeholder="Password *"
               autoComplete="current-password"
               value={password}
               onChange={e => setPassword(e.target.value)}

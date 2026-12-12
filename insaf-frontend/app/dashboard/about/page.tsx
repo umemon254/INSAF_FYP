@@ -8,10 +8,11 @@ const FEATURES = [
 export default function About() {
   return (
     <div>
+      {/* title first, so the back arrow sits beside it like on the other pages */}
+      <h1>About INSAF</h1>
       <div className="about-hero">
         <img src="/insaf-logo.svg" alt="INSAF logo" />
         <div>
-          <h1>About INSAF</h1>
           <p>Legal information and verified lawyers, in one place.</p>
         </div>
       </div>

@@ -786,3 +786,21 @@ html[data-theme=dark] img { filter: invert(1) hue-rotate(180deg); }
 .lp-suggest small { color: #8a94a6; }
 .lp-suggest mark { background: #f5e663; color: inherit; padding: 0; }
 @media (max-width: 700px) { .lp-suggest { left: 0; right: 0; } }
+
+/* required fields: red * after the field name */
+.req { color: #d9534f; margin-left: 2px; }
+
+/* booking: case type dropdown with checkboxes (up to 3) */
+.case-field { font-size: 13px; font-weight: 600; color: #4a5568; }
+.case-drop { position: relative; margin: 6px 0 12px; }
+.case-drop summary { list-style: none; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: #222; font-size: 16px; font-weight: 400; cursor: pointer; }
+.case-drop summary::-webkit-details-marker { display: none; }
+.case-drop summary::after { content: "\25BE"; float: right; }
+.case-list { position: absolute; left: 0; right: 0; z-index: 5; max-height: 260px; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
+.ld-grid .case-list label { display: flex; align-items: center; padding: 8px 12px; color: #222; font-size: 15px; font-weight: 400; cursor: pointer; }
+.ld-grid .case-list input { margin: 0 8px 0 0; }
+.case-list label:hover { background: #eef2f9; }
+.case-list label:has(input:disabled) { color: #aab2c0; cursor: default; }
+
+/* "New time" tag after an appointment time that the client accepted from the lawyer */
+.new-time { margin-left: 6px; padding: 1px 8px; border-radius: 20px; background: #e6f4ea; color: #1e7a46; font-size: 11px; font-weight: 600; }

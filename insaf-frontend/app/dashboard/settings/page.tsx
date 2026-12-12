@@ -111,7 +111,7 @@ export default function Settings() {
       ) : (
         <>
           <div className="ld-grid">
-            <label>Full name
+            <label>Full name <span className="req">*</span>
               <input value={name} onChange={e => setName(cleanName(e.target.value))} />
             </label>
             <label>Profile picture (optional)

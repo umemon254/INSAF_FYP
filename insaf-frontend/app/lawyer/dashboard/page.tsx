@@ -37,6 +37,8 @@ export default function LawyerDashboard() {
   const [apptMsg, setApptMsg] = useState('')
   const [open, setOpen] = useState<any>(null)   // appointment shown in the popup
   const [newTime, setNewTime] = useState('')     // new time the lawyer proposes in the popup
+  const [rejecting, setRejecting] = useState(false)   // true while the reject reason box is shown
+  const [rejectReason, setRejectReason] = useState('')
   // working hours: day number -> { on, start, end }
   const [hours, setHours] = useState<Record<number, { on: boolean, start: string, end: string }>>({})
   const [hasHours, setHasHours] = useState(false)   // true once the lawyer has saved hours
@@ -109,20 +111,41 @@ export default function LawyerDashboard() {
 
   async function setStatus(id: number, status: string) {
     setApptMsg('')
-    const r = await supabase.from('appointments').update({ status }).eq('id', id).select()
+    // rejecting needs a reason, which the client sees
+    const reject_reason = rejectReason.trim()
+    if (status === 'rejected' && !reject_reason) return setApptMsg('Please write a reason for rejecting.')
+    const change = status === 'rejected' ? { status, reject_reason } : { status }
+    const r = await supabase.from('appointments').update(change).eq('id', id).select()
     // 23505 = same exact time, 42501 = blocked by the 10 minute rule in the database
     if (r.error?.code === '23505' || r.error?.code === '42501') return setApptMsg('You already have an accepted appointment within 10 minutes of this time.')
     if (r.error) return setApptMsg(r.error.message)
     if (!r.data?.length) return setApptMsg('Not updated. Refresh the page and try again.')
     if (status !== 'completed') appointmentEmail(id, status)   // email the client
-    setAppts(appts.map(a => a.id === id ? { ...a, status } : a))
-    if (open?.id === id) setOpen({ ...open, status })
+    setAppts(appts.map(a => a.id === id ? { ...a, ...change } : a))
+    if (open?.id === id) setOpen({ ...open, ...change })
+    setRejecting(false)
+    setRejectReason('')
+  }
+
+  // Reject opens the popup with a box for the reason
+  function startReject(a: any) {
+    setApptMsg('')
+    setOpen(a)
+    setRejecting(true)
+  }
+
+  function closePopup() {
+    setOpen(null)
+    setRejecting(false)
+    setRejectReason('')
+    setApptMsg('')
   }
 
   // propose a new time; the client accepts or declines it on My appointments
   async function propose() {
     setApptMsg('')
     if (!newTime) return setApptMsg('Pick the new date and time.')
+    if (new Date(newTime) <= new Date()) return setApptMsg('Pick a time in the future.')
     const proposed_at = new Date(newTime).toISOString()
     const r = await supabase.rpc('propose_time', { p_id: open.id, p_time: proposed_at })
     if (r.error) return setApptMsg(r.error.message)
@@ -170,13 +193,15 @@ export default function LawyerDashboard() {
   const pending = appts.filter(a => a.status === 'pending' && !isPast(a.appointment_at))
   const upcoming = appts.filter(a => a.status === 'accepted' && !isPast(a.appointment_at))
   const today = appts.filter(a => a.status === 'accepted' && isToday(a.appointment_at))
+  // now in local time as "2026-12-12T14:53", so the new-time picker can't pick a past date or time
+  const nowLocal = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 
   // the buttons that fit an appointment's status
   const apptActions = (a: any) => (
     <div className="ap-actions" onClick={e => e.stopPropagation()}>
       {/* a pending request whose time has passed can only be rejected */}
       {a.status === 'pending' && !isPast(a.appointment_at) && <button onClick={() => setStatus(a.id, 'accepted')}>Accept</button>}
-      {a.status === 'pending' && <button className="ghost" onClick={() => setStatus(a.id, 'rejected')}>Reject</button>}
+      {a.status === 'pending' && <button className="ghost" onClick={() => startReject(a)}>Reject</button>}
       {a.status === 'accepted' && isPast(a.appointment_at) && <button onClick={() => setStatus(a.id, 'completed')}>Mark as completed</button>}
       {a.status === 'accepted' && <button className="ghost" onClick={() => setStatus(a.id, 'cancelled')}>Cancel</button>}
     </div>
@@ -193,7 +218,7 @@ export default function LawyerDashboard() {
             : <span className="avatar">{(client?.full_name || 'C')[0].toUpperCase()}</span>}
           <div>
           <b>{client?.full_name || client?.email || 'Client'}</b>
-          <small>{showDateTime(a.appointment_at)} · {a.consultation_type}{client ? ` · ${client.email}` : ''}</small>
+          <small>{showDateTime(a.appointment_at)}{a.time_changed && <span className="new-time">New time</span>} · {a.consultation_type}{client ? ` · ${client.email}` : ''}</small>
           {a.proposed_at && (a.status === 'pending' || a.status === 'accepted') && (
             <small>New time proposed: {showDateTime(a.proposed_at)} (waiting for the client)</small>
           )}
@@ -318,7 +343,7 @@ export default function LawyerDashboard() {
                 <span className={accepting ? 'st-switch on' : 'st-switch'} />
               </button>
 
-              <p className="ld-label av-title">Working days and hours</p>
+              <p className="ld-label av-title">Working days and hours <span className="req">*</span></p>
               {WEEK.map(d => (
                 <div key={d} className="av-row">
                   <label>
@@ -360,15 +385,15 @@ export default function LawyerDashboard() {
           <section className="ld-card">
             <h2>Update your profile</h2>
             <div className="ld-grid">
-              <label>Phone number
+              <label>Phone number <span className="req">*</span>
                 <input placeholder="03001234567" inputMode="numeric" maxLength={11} value={phone}
                   onChange={e => setPhone(onlyDigits(e.target.value, 11))} />
               </label>
-              <label>Years of experience
+              <label>Years of experience <span className="req">*</span>
                 <input placeholder="Years of experience" inputMode="numeric" maxLength={2} value={experience}
                   onChange={e => setExperience(onlyDigits(e.target.value, 2))} />
               </label>
-              <label>Educational qualification
+              <label>Educational qualification <span className="req">*</span>
                 <select value={qual} onChange={e => setQual(e.target.value)}>
                   <option value="">Educational qualification</option>
                   {QUALIFICATIONS.map(q => <option key={q} value={q}>{q}</option>)}
@@ -378,7 +403,7 @@ export default function LawyerDashboard() {
                     onChange={e => setQualOther(e.target.value)} />
                 )}
               </label>
-              <label>Professional licensing status
+              <label>Professional licensing status <span className="req">*</span>
                 <select value={license} onChange={e => setLicense(e.target.value)}>
                   <option value="">Professional licensing status</option>
                   {LICENSE_LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
@@ -388,11 +413,11 @@ export default function LawyerDashboard() {
                     onChange={e => setLicenseOther(e.target.value)} />
                 )}
               </label>
-              <label className="ld-full">Services
+              <label className="ld-full">Services <span className="req">*</span>
                 <input placeholder="For example bail cases, divorce, property transfer" maxLength={300} value={services}
                   onChange={e => setServices(e.target.value)} />
               </label>
-              <label className="ld-full">City where you practise
+              <label className="ld-full">City where you practise <span className="req">*</span>
                 <input placeholder="For example Karachi" maxLength={50} value={city}
                   onChange={e => setCity(e.target.value)} />
               </label>
@@ -401,7 +426,7 @@ export default function LawyerDashboard() {
               </label>
             </div>
 
-            <p className="ld-label">Specializations</p>
+            <p className="ld-label">Specializations <span className="req">*</span></p>
             <div className="ld-chips">
               {SPECIALIZATIONS.map(s => (
                 <label key={s}>
@@ -421,18 +446,34 @@ export default function LawyerDashboard() {
       </div>
 
       {open && (
-        <AppointmentPopup appt={open} onClose={() => setOpen(null)}
+        <AppointmentPopup appt={open} onClose={closePopup}
           title={clients[open.user_id]?.full_name || 'Client'} email={clients[open.user_id]?.email}>
-          {apptActions(open)}
-          {(open.status === 'pending' || open.status === 'accepted') && (
+          {rejecting && open.status === 'pending' ? (
             <div className="book-form">
-              <label className="ld-label">Propose a new time
-                <input type="datetime-local" value={newTime} onChange={e => setNewTime(e.target.value)} />
+              <label className="ld-label">Reason for rejecting <span className="req">*</span>
+                <input maxLength={300} placeholder="The client will see this reason" value={rejectReason}
+                  onChange={e => setRejectReason(e.target.value)} />
+              </label>
+              <button onClick={() => setStatus(open.id, 'rejected')}>Reject request</button>
+              <button className="ghost" onClick={() => { setRejecting(false); setApptMsg('') }}>Back</button>
+              {apptMsg && <p className="ld-msg">{apptMsg}</p>}
+            </div>
+          ) : <>
+          {apptActions(open)}
+          {/* one new-time request at a time: wait until the client accepts or declines it */}
+          {(open.status === 'pending' || open.status === 'accepted') && open.proposed_at && (
+            <p className="ld-note">You proposed a new time. Waiting for the client to accept or decline it.</p>
+          )}
+          {(open.status === 'pending' || open.status === 'accepted') && !open.proposed_at && (
+            <div className="book-form">
+              <label className="ld-label">Propose a new time <span className="req">*</span>
+                <input type="datetime-local" min={nowLocal} value={newTime} onChange={e => setNewTime(e.target.value)} />
               </label>
               <button onClick={propose}>Send new time</button>
               {apptMsg && <p className="ld-msg">{apptMsg}</p>}
             </div>
           )}
+          </>}
         </AppointmentPopup>
       )}
     </div>

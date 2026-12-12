@@ -29,14 +29,23 @@ export default function Navbar({ onPickType }: { onPickType?: (type: string) => 
   useEffect(() => {
     // load the user's name and picture (also again after they save in Settings)
     function loadUser() {
+      // getSession reads the login saved in the browser, so the menu shows at once (no flash of "Login")
       supabase.auth.getSession().then(async ({ data }) => {
         const user = data.session?.user
         setLoggedIn(!!user)
         if (!user) return
-        const [p, l] = await Promise.all([
+        // getUser asks Supabase if the account still exists (it was maybe deleted)
+        const [u, p, l] = await Promise.all([
+          supabase.auth.getUser(),
           supabase.from('profiles').select('full_name, picture_path, blocked').eq('id', user.id).maybeSingle(),
           supabase.from('lawyer_directory').select('user_id').eq('user_id', user.id).maybeSingle(),
         ])
+        // account deleted in Supabase: the old login saved in this browser is not valid any more
+        if (u.error?.status === 403) {
+          await supabase.auth.signOut()
+          window.location.replace('/login')
+          return
+        }
         // blocked by the admin while logged in: log out and show the message on the login page
         if (p.data?.blocked) {
           await supabase.auth.signOut()

@@ -41,6 +41,9 @@ function Highlight({ text, typed }: { text: string, typed: string }) {
 // star text for a rating, for example 4.4 -> ★★★★☆
 const stars = (rating: number) => '★'.repeat(Math.round(rating)) + '☆'.repeat(5 - Math.round(rating))
 
+// name of a rating choice, for example 5 -> "5 stars", 3 -> "3+ stars"
+const starLabel = (n: number) => n === 5 ? '5 stars' : `${n}+ stars`
+
 const STEPS = [
   { title: 'Create a free account', text: 'Sign up with your email in under a minute.' },
   { title: 'Find the right lawyer', text: 'Look for a verified lawyer who handles your kind of case.' },
@@ -160,9 +163,14 @@ export default function LandingPage() {
                   <option value="">All cities</option>
                   {cities.map(c => <option key={c} value={c.toLowerCase()}>{c}</option>)}
                 </select>
-                <select value={minRating} onChange={e => setMinRating(Number(e.target.value))}>
+                {/* picking a rating jumps down to the lawyer list (login page when logged out) */}
+                <select value={minRating} onChange={e => {
+                  setMinRating(Number(e.target.value))
+                  if (loggedIn) document.getElementById('lawyers')?.scrollIntoView()
+                  else window.location.href = '/login'
+                }}>
                   <option value={0}>Any rating</option>
-                  {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n === 5 ? '5 stars' : `${n}+ stars`}</option>)}
+                  {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{starLabel(n)}</option>)}
                 </select>
                 <div className="lp-suggest-box">
                   <input placeholder="Name, specialization or service" value={search}
@@ -233,7 +241,9 @@ export default function LandingPage() {
             {loggedIn && (
               <div id="lawyers">
                 <h3 className="lp-results-title">Verified lawyers ({foundLawyers.length})</h3>
-                {foundLawyers.length === 0 && <p className="lp-result-note">No verified lawyer found for this search yet.</p>}
+                {foundLawyers.length === 0 && <p className="lp-result-note">
+                  {minRating ? `No lawyer is available with ${starLabel(minRating)}.` : 'No verified lawyer found for this search yet.'}
+                </p>}
                 <div className="lp-lawyers">
                   {foundLawyers.map(l => {
                     const list = ratings[l.user_id] ?? []

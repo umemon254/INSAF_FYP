@@ -95,20 +95,20 @@ export default function VerifyCnic() {
 
       {(!row || row.status === 'rejected') && (
         <div className="ld-grid book-form">
-          <label className="ld-full">CNIC number
+          <label className="ld-full">CNIC number <span className="req">*</span>
             <input placeholder="12345-1234567-1" inputMode="numeric" value={cnic} onChange={e => setCnic(fmtCnic(e.target.value))} />
           </label>
-          <label>Phone number
+          <label>Phone number <span className="req">*</span>
             <input placeholder="03001234567" inputMode="numeric" maxLength={11} value={phone}
               onChange={e => setPhone(onlyDigits(e.target.value, 11))} />
           </label>
-          <label>City
+          <label>City <span className="req">*</span>
             <input placeholder="For example Karachi" maxLength={50} value={city} onChange={e => setCity(e.target.value)} />
           </label>
-          <label>CNIC front (picture or PDF)
+          <label>CNIC front (picture or PDF) <span className="req">*</span>
             <FileBox accept="image/jpeg,image/png,image/webp,application/pdf" file={front} onPick={setFront} />
           </label>
-          <label>CNIC back (picture or PDF)
+          <label>CNIC back (picture or PDF) <span className="req">*</span>
             <FileBox accept="image/jpeg,image/png,image/webp,application/pdf" file={back} onPick={setBack} />
           </label>
           <label className="ld-full">Profile picture (optional)

@@ -64,11 +64,11 @@ export default function Signup() {
         <p className="auth-sub">Create your free INSAF account.</p>
         {!sent ? (
           <>
-            <input placeholder="Full name" autoComplete="off" value={name} onChange={e => setName(cleanName(e.target.value))} />
-            <input type="email" name="signup-email" placeholder="Email" autoComplete="off"
+            <input placeholder="Full name *" autoComplete="off" value={name} onChange={e => setName(cleanName(e.target.value))} />
+            <input type="email" name="signup-email" placeholder="Email *" autoComplete="off"
               value={email} onChange={e => setEmail(e.target.value)} />
             <div className="pw">
-              <input type={show ? 'text' : 'password'} name="signup-password" placeholder="Password" autoComplete="new-password"
+              <input type={show ? 'text' : 'password'} name="signup-password" placeholder="Password *" autoComplete="new-password"
                 value={password} onChange={e => setPassword(e.target.value)} />
               <button type="button" className={show ? 'eye off' : 'eye'}
                 onClick={() => setShow(!show)} aria-label="Show or hide password" />
@@ -78,7 +78,7 @@ export default function Signup() {
           </>
         ) : (
           <>
-            <input placeholder="Verification code from email" autoComplete="one-time-code"
+            <input placeholder="Verification code from email *" autoComplete="one-time-code"
               value={code} onChange={e => setCode(e.target.value)} />
             <button onClick={verify}>Verify and continue</button>
             <button className="ghost" onClick={resend}>Send a new code</button>

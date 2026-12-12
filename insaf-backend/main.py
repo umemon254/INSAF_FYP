@@ -1,4 +1,4 @@
-import os, json, smtplib, urllib.request
+import os, json, smtplib, urllib.request, threading, time
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 from email.message import EmailMessage
@@ -10,6 +10,8 @@ URL = os.environ["SUPABASE_URL"]
 ANON = os.environ["SUPABASE_ANON_KEY"]
 GMAIL = os.environ["SMTP_USER"]
 GMAIL_PASS = os.environ["SMTP_PASS"]
+# secret key (Supabase > Project Settings > API Keys), only for the reminder emails. Never put it in the frontend.
+SERVICE = os.environ.get("SUPABASE_SERVICE_KEY", "")
 
 app = FastAPI()
 
@@ -105,7 +107,7 @@ def appointment_email(body: ApptBody, authorization: str = Header(...)):
         caller = get("/auth/v1/user", token)
         # Supabase rules only show an appointment to its own user and lawyer
         rows = get(f"/rest/v1/appointments?id=eq.{body.appointment_id}"
-                   "&select=user_id,lawyer_id,appointment_at,proposed_at,status", token)
+                   "&select=user_id,lawyer_id,appointment_at,proposed_at,status,reject_reason", token)
         a = rows[0]
         user = get(f"/rest/v1/profiles?id=eq.{a['user_id']}&select=full_name,email", token)[0]
         lawyer = get(f"/rest/v1/lawyer_directory?user_id=eq.{a['lawyer_id']}&select=full_name,email", token)[0]
@@ -126,6 +128,8 @@ def appointment_email(body: ApptBody, authorization: str = Header(...)):
     elif ev in ("accepted", "rejected") and not by_user and a["status"] == ev:
         to, subject = user, f"INSAF: Your appointment was {ev}"
         text = f"{lawyer_name} {ev} your appointment on {when}."
+        if ev == "rejected" and a["reject_reason"]:
+            text += f"\nReason: {a['reject_reason']}"
     elif ev == "cancelled" and a["status"] == "cancelled":
         to = lawyer if by_user else user
         who = user_name if by_user else lawyer_name
@@ -187,3 +191,58 @@ def block_lawyer(body: BlockBody, authorization: str = Header(...)):
             print("EMAIL FAILED:", e)
             failed += 1
     return {"cancelled": len(res["users"]), "failed": failed}
+
+# ---------- reminder emails (24 hours and 1 hour before) ----------
+# read (GET) or update (PATCH) with the secret key; it can see every appointment
+def service(path, data=None):
+    headers = {"apikey": SERVICE, "Authorization": f"Bearer {SERVICE}", "Content-Type": "application/json"}
+    body = json.dumps(data).encode() if data else None
+    req = urllib.request.Request(URL + path, data=body, headers=headers, method="PATCH" if data else "GET")
+    with urllib.request.urlopen(req) as r:
+        return None if data else json.load(r)
+
+def send_reminders():
+    now = datetime.now(timezone.utc)
+    start = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    end = (now + timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # accepted appointments in the next 24 hours that still need a reminder
+    rows = service("/rest/v1/appointments?status=eq.accepted&reminder_1h_sent=is.false"
+                   f"&appointment_at=gt.{start}&appointment_at=lte.{end}"
+                   "&select=id,user_id,lawyer_id,appointment_at,consultation_type,reminder_24h_sent")
+    for a in rows:
+        one_hour = datetime.fromisoformat(a["appointment_at"]) - now <= timedelta(hours=1)
+        if not one_hour and a["reminder_24h_sent"]:
+            continue   # 24 hour reminder already sent, wait for the 1 hour one
+        users = service(f"/rest/v1/profiles?id=eq.{a['user_id']}&select=full_name,email")
+        lawyers = service(f"/rest/v1/lawyer_directory?user_id=eq.{a['lawyer_id']}&select=full_name,email")
+        if not users or not lawyers:
+            continue
+        user, lawyer = users[0], lawyers[0]
+        when = show_time(a["appointment_at"])
+        soon = "in about 1 hour" if one_hour else "within 24 hours"
+        try:
+            send_email(user["email"], f"INSAF reminder: appointment {soon}",
+                       f"Dear {user['full_name'] or 'user'},\n\nReminder: your {a['consultation_type']} appointment with "
+                       f"Adv. {lawyer['full_name']} is {soon}, on {when}.\n\nINSAF Team")
+            send_email(lawyer["email"], f"INSAF reminder: appointment {soon}",
+                       f"Dear Adv. {lawyer['full_name']},\n\nReminder: your {a['consultation_type']} appointment with "
+                       f"{user['full_name'] or user['email']} is {soon}, on {when}.\n\nINSAF Team")
+        except Exception as e:
+            print("REMINDER EMAIL FAILED:", e)   # not marked as sent, so it is tried again next time
+            continue
+        done = {"reminder_24h_sent": True, "reminder_1h_sent": True} if one_hour else {"reminder_24h_sent": True}
+        service(f"/rest/v1/appointments?id=eq.{a['id']}", done)
+
+# checks every 5 minutes while the backend is running
+def reminder_loop():
+    while True:
+        try:
+            send_reminders()
+        except Exception as e:
+            print("REMINDERS FAILED:", e)
+        time.sleep(300)
+
+if SERVICE:
+    threading.Thread(target=reminder_loop, daemon=True).start()
+else:
+    print("Reminder emails are off: SUPABASE_SERVICE_KEY is not set.")

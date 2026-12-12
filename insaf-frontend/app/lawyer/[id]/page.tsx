@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { supabase, pic, CONSULTATION_TYPES, CASE_TYPES, DAYS, showTime, appointmentEmail } from '@/lib/supabase'
+import { supabase, pic, CONSULTATION_TYPES, CASE_TYPES, DAYS, showTime, showDateTime, appointmentEmail } from '@/lib/supabase'
 import ReviewList from '../../ReviewList'
 
 function Detail() {
@@ -18,7 +18,7 @@ function Detail() {
   const [time, setTime] = useState('')
   const [type, setType] = useState(CONSULTATION_TYPES[0])
   const [reason, setReason] = useState('')
-  const [caseType, setCaseType] = useState('')
+  const [caseTypes, setCaseTypes] = useState<string[]>([])   // 1 to 3 case types
 
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
@@ -26,6 +26,7 @@ function Detail() {
   const [hours, setHours] = useState<any[]>([])   // lawyer's working hours (empty = not set yet)
 
   const [cnicStatus, setCnicStatus] = useState('')
+  const [openAppt, setOpenAppt] = useState<any>(null)   // the user's open appointment with this lawyer
   const [needCnic, setNeedCnic] = useState(false)
 
   // Load lawyer profile and current user's CNIC verification status.
@@ -70,8 +71,17 @@ function Detail() {
         .eq('user_id', data.user.id)
         .maybeSingle()
 
+      // an open appointment = pending, or accepted and not passed yet (only one allowed per lawyer)
+      const a = await supabase
+        .from('appointments')
+        .select('appointment_at, status')
+        .eq('user_id', data.user.id)
+        .eq('lawyer_id', id)
+        .in('status', ['pending', 'accepted'])
+
       if (active) {
         setCnicStatus(v.data?.status ?? '')
+        setOpenAppt((a.data ?? []).find(x => x.status === 'pending' || new Date(x.appointment_at) > new Date()) ?? null)
       }
     }
 
@@ -134,8 +144,8 @@ function Detail() {
       return setMsg('Pick a time inside the lawyer\'s working hours shown above.')
     }
 
-    if (!caseType) {
-      return setMsg('Select the case type.')
+    if (!caseTypes.length) {
+      return setMsg('Select at least one case type.')
     }
 
     if (reason.trim().length < 3) {
@@ -185,7 +195,7 @@ function Detail() {
         appointment_at: when.toISOString(),
         consultation_type: type,
         reason: reason.trim(),
-        case_type: caseType,
+        case_type: caseTypes.join(', '),   // saved like "Family, Tax"
       }).select('id').single()
 
       if (r.error?.code === '23505') {
@@ -203,10 +213,11 @@ function Detail() {
       appointmentEmail(r.data.id, 'booked')   // email the lawyer
 
       setBooking(false)
+      setOpenAppt({ appointment_at: when.toISOString(), status: 'pending' })
       setDate('')
       setTime('')
       setReason('')
-      setCaseType('')
+      setCaseTypes([])
 
       setMsg(
         'Request sent. The lawyer will accept or reject it. See "My appointments" in your menu.'
@@ -315,7 +326,7 @@ function Detail() {
             {booking && (
               <div className="ld-grid book-form">
                 <label>
-                  Date
+                  Date <span className="req">*</span>
                   <input
                     type="date"
                     min={soonestDate}
@@ -326,7 +337,7 @@ function Detail() {
                 </label>
 
                 <label>
-                  Time
+                  Time <span className="req">*</span>
                   {date === soonestDate && ` (from ${soonestLabel})`}
                   <input
                     type="time"
@@ -337,7 +348,7 @@ function Detail() {
                 </label>
 
                 <label>
-                  Consultation type
+                  Consultation type <span className="req">*</span>
                   <select
                     value={type}
                     onChange={e => setType(e.target.value)}
@@ -350,24 +361,29 @@ function Detail() {
                   </select>
                 </label>
 
-                <label>
-                  Case type
-                  <select
-                    value={caseType}
-                    onChange={e => setCaseType(e.target.value)}
-                  >
-                    <option value="">Select case type</option>
-
-                    {CASE_TYPES.map(t => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                {/* dropdown with checkboxes: pick 1 to 3 case types */}
+                <div className="case-field">
+                  Case type (up to 3) <span className="req">*</span>
+                  <details className="case-drop">
+                    <summary>{caseTypes.length ? caseTypes.join(', ') : 'Select case type'}</summary>
+                    <div className="case-list">
+                      {CASE_TYPES.map(t => (
+                        <label key={t}>
+                          <input
+                            type="checkbox"
+                            checked={caseTypes.includes(t)}
+                            disabled={!caseTypes.includes(t) && caseTypes.length >= 3}
+                            onChange={e => setCaseTypes(e.target.checked ? [...caseTypes, t] : caseTypes.filter(x => x !== t))}
+                          />
+                          {t}
+                        </label>
+                      ))}
+                    </div>
+                  </details>
+                </div>
 
                 <label className="ld-full">
-                  Reason
+                  Reason <span className="req">*</span>
                   <input
                     placeholder="For example: advice on a property dispute"
                     maxLength={300}
@@ -434,6 +450,11 @@ function Detail() {
                     Cancel
                   </button>
                 </>
+              ) : openAppt ? (
+                <p className="ld-msg ok">
+                  Appointment booked: {showDateTime(openAppt.appointment_at)} ({openAppt.status}).{' '}
+                  <Link href="/dashboard/appointments">See My appointments</Link>
+                </p>
               ) : l.accepting_bookings === false ? (
                 <p className="ld-msg">This lawyer is not taking new appointments right now.</p>
               ) : (

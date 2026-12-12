@@ -144,18 +144,18 @@ export default function Apply() {
       <section className="ld-card reg-card">
         <h2>1. Personal details</h2>
         <div className="ld-grid">
-          <label className="ld-full">Full name
+          <label className="ld-full">Full name <span className="req">*</span>
             <input placeholder="As on your CNIC" value={f.full_name} onChange={e => setF({ ...f, full_name: cleanName(e.target.value) })} />
           </label>
-          <label>Phone number
+          <label>Phone number <span className="req">*</span>
             <input placeholder="03001234567" inputMode="numeric" maxLength={11} value={f.phone}
               onChange={e => setF({ ...f, phone: onlyDigits(e.target.value, 11) })} />
           </label>
-          <label>CNIC number
+          <label>CNIC number <span className="req">*</span>
             <input placeholder="12345-1234567-1" inputMode="numeric" maxLength={15} value={f.cnic}
               onChange={e => setF({ ...f, cnic: fmtCnic(e.target.value) })} />
           </label>
-          <label className="ld-full">City where you practise
+          <label className="ld-full">City where you practise <span className="req">*</span>
             <input placeholder="For example Karachi" maxLength={50} value={f.city}
               onChange={e => setF({ ...f, city: e.target.value })} />
           </label>
@@ -163,17 +163,17 @@ export default function Apply() {
 
         <h2>2. Licence and experience</h2>
         <div className="ld-grid">
-          <label>Bar Council (province)
+          <label>Bar Council (province) <span className="req">*</span>
             <select value={f.province} onChange={e => setF({ ...f, province: e.target.value })}>
               <option value="">Select province</option>
               {PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}
             </select>
           </label>
-          <label>Bar Council ID
+          <label>Bar Council ID <span className="req">*</span>
             <input placeholder="As on your licence" value={f.bar_council_id}
               onChange={e => setF({ ...f, bar_council_id: e.target.value.toUpperCase().replace(/[^A-Z0-9/-]/g, '').slice(0, 20) })} />
           </label>
-          <label>Educational qualification
+          <label>Educational qualification <span className="req">*</span>
             <select value={qual} onChange={e => setQual(e.target.value)}>
               <option value="">Select qualification</option>
               {QUALIFICATIONS.map(q => <option key={q} value={q}>{q}</option>)}
@@ -183,7 +183,7 @@ export default function Apply() {
                 onChange={e => setQualOther(e.target.value)} />
             )}
           </label>
-          <label>Professional licensing status
+          <label>Professional licensing status <span className="req">*</span>
             <select value={license} onChange={e => setLicense(e.target.value)}>
               <option value="">Select licensing status</option>
               {LICENSE_LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
@@ -193,17 +193,17 @@ export default function Apply() {
                 onChange={e => setLicenseOther(e.target.value)} />
             )}
           </label>
-          <label>Years of experience
+          <label>Years of experience <span className="req">*</span>
             <input placeholder="For example 5" inputMode="numeric" maxLength={2} value={f.experience_years}
               onChange={e => setF({ ...f, experience_years: onlyDigits(e.target.value, 2) })} />
           </label>
-          <label>Services
+          <label>Services <span className="req">*</span>
             <input placeholder="Bail cases, divorce, property transfer" maxLength={300} value={f.services}
               onChange={e => setF({ ...f, services: e.target.value })} />
           </label>
         </div>
 
-        <h2>3. Specializations</h2>
+        <h2>3. Specializations <span className="req">*</span></h2>
         <div className="ld-chips">
           {SPECIALIZATIONS.map(s => (
             <label key={s}>
@@ -215,10 +215,10 @@ export default function Apply() {
 
         <h2>4. Documents</h2>
         <div className="ld-grid">
-          <label>Profile picture{editing && ' (leave empty to keep the current one)'}
+          <label>Profile picture {!editing && <span className="req">*</span>}{editing && ' (leave empty to keep the current one)'}
             <input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setPhoto(e.target.files?.[0] ?? null)} />
           </label>
-          <label>CNIC (picture or PDF){editing && ' (leave empty to keep the current one)'}
+          <label>CNIC (picture or PDF) {!editing && <span className="req">*</span>}{editing && ' (leave empty to keep the current one)'}
             <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setCnicFile(e.target.files?.[0] ?? null)} />
           </label>
         </div>

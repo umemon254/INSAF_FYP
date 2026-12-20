@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { supabase } from '@/lib/supabase'
+import { supabase, showDate } from '@/lib/supabase'
 
 function stars(rating: number) {
   const rounded = Math.round(rating)
@@ -31,7 +31,7 @@ export default function ReviewList({ lawyerId }: { lawyerId: string }) {
         <div key={r.id} className="rv-item">
           <span className="rv-stars">{stars(r.rating)}</span>
           <b>{r.reviewer_name || 'Client'}</b>
-          <small>{new Date(r.created_at).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' })}</small>
+          <small>{showDate(r.created_at)}</small>
           {r.comment && <p>{r.comment}</p>}
         </div>
       ))}

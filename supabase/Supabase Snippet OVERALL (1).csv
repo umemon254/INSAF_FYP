@@ -1,4 +1,13 @@
 step,kind,name,definition
+1,table,admin_audit_log,"create table public.admin_audit_log (
+  id bigint generated always as identity not null,
+  admin_id uuid,
+  action text not null,
+  target_id uuid,
+  target_name text,
+  details text,
+  created_at timestamp with time zone default now() not null
+);"
 1,table,admins,"create table public.admins (
   user_id uuid not null
 );"
@@ -15,7 +24,11 @@ step,kind,name,definition
   case_type text,
   city text,
   evidence_paths text[] default '{}'::text[] not null,
-  proposed_at timestamp with time zone
+  proposed_at timestamp with time zone,
+  time_changed boolean default false not null,
+  reject_reason text,
+  reminder_24h_sent boolean default false not null,
+  reminder_1h_sent boolean default false not null
 );"
 1,table,lawyer_applications,"create table public.lawyer_applications (
   user_id uuid not null,
@@ -35,7 +48,8 @@ step,kind,name,definition
   qualification text,
   experience_years integer,
   services text,
-  city text
+  city text,
+  block_reason text
 );"
 1,table,lawyer_directory,"create table public.lawyer_directory (
   user_id uuid not null,
@@ -95,17 +109,20 @@ step,kind,name,definition
   phone text,
   city text
 );"
+2,constraint,admin_audit_log.admin_audit_log_admin_id_fkey,alter table admin_audit_log add constraint admin_audit_log_admin_id_fkey FOREIGN KEY (admin_id) REFERENCES auth.users(id) ON DELETE SET NULL;
+2,constraint,admin_audit_log.admin_audit_log_pkey,alter table admin_audit_log add constraint admin_audit_log_pkey PRIMARY KEY (id);
 2,constraint,admins.admins_pkey,alter table admins add constraint admins_pkey PRIMARY KEY (user_id);
 2,constraint,admins.admins_user_id_fkey,alter table admins add constraint admins_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 2,constraint,appointments.appointments_lawyer_id_fkey,alter table appointments add constraint appointments_lawyer_id_fkey FOREIGN KEY (lawyer_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 2,constraint,appointments.appointments_pkey,alter table appointments add constraint appointments_pkey PRIMARY KEY (id);
 2,constraint,appointments.appointments_user_id_fkey,alter table appointments add constraint appointments_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
-2,constraint,appointments.appt_case_type,"alter table appointments add constraint appt_case_type CHECK (((case_type IS NULL) OR (case_type = ANY (ARRAY['Estate Planning'::text, 'Personal Injury'::text, 'Family'::text, 'Immigration'::text, 'Employment'::text, 'Civil Rights'::text, 'Criminal Defense'::text, 'Tax'::text, 'Real Estate'::text, 'Intellectual Property (IP)'::text, 'Corporate'::text, 'Other'::text]))));"
+2,constraint,appointments.appt_case_type,"alter table appointments add constraint appt_case_type CHECK (((case_type IS NULL) OR ((string_to_array(case_type, ', '::text) <@ ARRAY['Estate Planning'::text, 'Personal Injury'::text, 'Family'::text, 'Immigration'::text, 'Employment'::text, 'Civil Rights'::text, 'Criminal Defense'::text, 'Tax'::text, 'Real Estate'::text, 'Intellectual Property (IP)'::text, 'Corporate'::text, 'Other'::text]) AND ((cardinality(string_to_array(case_type, ', '::text)) >= 1) AND (cardinality(string_to_array(case_type, ', '::text)) <= 3)))));"
 2,constraint,appointments.appt_city_length,alter table appointments add constraint appt_city_length CHECK ((char_length(city) <= 50));
 2,constraint,appointments.appt_max_3_files,"alter table appointments add constraint appt_max_3_files CHECK ((COALESCE(array_length(evidence_paths, 1), 0) <= 3));"
 2,constraint,appointments.appt_not_self,alter table appointments add constraint appt_not_self CHECK ((user_id <> lawyer_id));
 2,constraint,appointments.appt_phone_11,alter table appointments add constraint appt_phone_11 CHECK (((phone IS NULL) OR (phone ~ '^[0-9]{11}$'::text)));
 2,constraint,appointments.appt_reason_length,alter table appointments add constraint appt_reason_length CHECK (((char_length(reason) >= 3) AND (char_length(reason) <= 300)));
+2,constraint,appointments.appt_reject_reason,alter table appointments add constraint appt_reject_reason CHECK ((char_length(reject_reason) <= 300));
 2,constraint,appointments.appt_status,"alter table appointments add constraint appt_status CHECK ((status = ANY (ARRAY['pending'::text, 'accepted'::text, 'rejected'::text, 'cancelled'::text, 'completed'::text, 'expired'::text])));"
 2,constraint,appointments.appt_type,"alter table appointments add constraint appt_type CHECK ((consultation_type = ANY (ARRAY['In-person'::text, 'Phone call'::text])));"
 2,constraint,lawyer_applications.app_bar_format,"alter table lawyer_applications add constraint app_bar_format CHECK ((bar_council_id ~ '^[A-Za-z0-9/-]{3,20}$'::text));"
@@ -187,7 +204,7 @@ begin
       raise exception 'The lawyer is no longer free at this time.';
     end if;
     update appointments
-    set appointment_at = a.proposed_at, status = 'accepted', proposed_at = null
+    set appointment_at = a.proposed_at, status = 'accepted', proposed_at = null, time_changed = true
     where id = p_id;
   else
     update appointments set proposed_at = null where id = p_id;
@@ -202,6 +219,60 @@ begin
           '/lawyer/dashboard');
 end $function$
 ;"
+5,function,block_lawyer,"CREATE OR REPLACE FUNCTION public.block_lawyer(p_lawyer uuid, p_reason text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  lawyer_name text;
+  lawyer_email text;
+  users json;
+begin
+  if not exists (select 1 from admins where user_id = auth.uid()) then
+    raise exception 'Admins only.';
+  end if;
+  if coalesce(trim(p_reason), '') = '' then
+    raise exception 'Please write the reason for blocking.';
+  end if;
+
+  update lawyer_applications set status = 'blocked', block_reason = trim(p_reason)
+  where user_id = p_lawyer and status = 'approved'
+  returning full_name, email into lawyer_name, lawyer_email;
+  if lawyer_name is null then
+    raise exception 'Only an approved lawyer can be blocked.';
+  end if;
+
+  -- cancel the pending requests and tell each user. notify_appointment stays quiet
+  -- during this (same flag as reschedule.sql), because the message below is clearer.
+  perform set_config('insaf.reschedule', 'on', true);
+  with cancelled as (
+    update appointments set status = 'cancelled'
+    where lawyer_id = p_lawyer and status = 'pending'
+    returning id, user_id, appointment_at
+  ), sent as (
+    insert into notifications (user_id, appointment_id, message, link)
+    select user_id, id,
+           'Your appointment request with Adv. ' || lawyer_name || ' was cancelled because the lawyer is no longer available on INSAF.',
+           '/dashboard/appointments'
+    from cancelled
+  )
+  select coalesce(json_agg(json_build_object('full_name', p.full_name, 'email', p.email,
+                                             'appointment_at', c.appointment_at)), '[]'::json)
+  into users
+  from cancelled c join profiles p on p.id = c.user_id;
+  perform set_config('insaf.reschedule', 'off', true);
+
+  -- hide the lawyer from the directory and tell them
+  delete from lawyer_directory where user_id = p_lawyer;
+  insert into notifications (user_id, message, link)
+  values (p_lawyer, 'Your lawyer account was blocked by the INSAF admin. Reason: ' || trim(p_reason), '/lawyer/dashboard');
+
+  return json_build_object('lawyer', json_build_object('full_name', lawyer_name, 'email', lawyer_email),
+                           'users', users);
+end $function$
+;"
 5,function,check_lawyer_hours,"CREATE OR REPLACE FUNCTION public.check_lawyer_hours()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -211,6 +282,10 @@ AS $function$
 declare
   local_time timestamp := new.appointment_at at time zone 'Asia/Karachi';
 begin
+  if new.appointment_at > now() + interval '31 days' then
+    raise exception 'You can book up to 30 days ahead.';
+  end if;
+
   if exists (select 1 from lawyer_directory where user_id = new.lawyer_id and accepting_bookings = false) then
     raise exception 'This lawyer is not taking new appointments right now.';
   end if;
@@ -288,7 +363,7 @@ $function$
 AS $function$
 begin
   if auth.uid() is null then return new; end if;   -- edits in the Supabase dashboard are allowed
-  if current_setting('insaf.reschedule', true) = 'on' then return new; end if;   -- set by the functions below
+  if current_setting('insaf.reschedule', true) = 'on' then return new; end if;   -- set by the reschedule functions
   new.user_id := old.user_id;
   new.lawyer_id := old.lawyer_id;
   new.appointment_at := old.appointment_at;
@@ -300,6 +375,14 @@ begin
   new.city := old.city;
   new.evidence_paths := old.evidence_paths;
   new.proposed_at := old.proposed_at;
+  new.time_changed := old.time_changed;
+  if new.status = 'rejected' and old.status <> 'rejected' then
+    if trim(coalesce(new.reject_reason, '')) = '' then
+      raise exception 'Please write a reason for rejecting.';
+    end if;
+  else
+    new.reject_reason := old.reject_reason;
+  end if;
   return new;
 end $function$
 ;"
@@ -339,6 +422,66 @@ begin
   return new;
 end $function$
 ;"
+5,function,log_admin_action,"CREATE OR REPLACE FUNCTION public.log_admin_action()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  act text;
+  tid uuid;
+  tname text;
+  info text;
+begin
+  -- only actions done by an admin are logged
+  if not exists (select 1 from admins where user_id = auth.uid()) then
+    return null;
+  end if;
+
+  if tg_table_name = 'lawyer_applications' then
+    if tg_op = 'DELETE' then
+      act := 'Lawyer removed';
+      tid := old.user_id;
+      tname := old.full_name;
+    elsif new.status is distinct from old.status then
+      act := case when old.status = 'blocked' and new.status = 'approved' then 'Lawyer unblocked'
+                  else 'Lawyer ' || new.status end;
+      tid := new.user_id;
+      tname := new.full_name;
+      if new.status = 'rejected' then info := new.rejection_reason; end if;
+
+      -- tell the lawyer when their application is decided
+      if old.status = 'pending' and new.status = 'approved' then
+        insert into notifications (user_id, message, link)
+        values (new.user_id, 'Your lawyer application was approved. You can now receive appointments.', '/lawyer/dashboard');
+      elsif old.status = 'pending' and new.status = 'rejected' then
+        insert into notifications (user_id, message, link)
+        values (new.user_id, 'Your lawyer application was rejected. Reason: ' || coalesce(new.rejection_reason, '-'), '/lawyer/dashboard');
+      end if;
+    else
+      return null;
+    end if;
+
+  elsif tg_table_name = 'user_verifications' then
+    if new.status is not distinct from old.status then return null; end if;
+    act := 'User CNIC ' || new.status;
+    tid := new.user_id;
+    select coalesce(full_name, email) into tname from profiles where id = new.user_id;
+    if new.status = 'rejected' then info := new.rejection_reason; end if;
+
+  elsif tg_table_name = 'profiles' then
+    if new.blocked is not distinct from old.blocked then return null; end if;
+    act := case when new.blocked then 'User blocked' else 'User unblocked' end;
+    tid := new.id;
+    tname := coalesce(new.full_name, new.email);
+  end if;
+
+  insert into admin_audit_log (admin_id, action, target_id, target_name, details)
+  values (auth.uid(), act, tid, tname, info);
+  return null;
+end $function$
+;"
 5,function,notify_appointment,"CREATE OR REPLACE FUNCTION public.notify_appointment()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -369,7 +512,8 @@ begin
 
   elsif new.status = 'rejected' then
     insert into notifications (user_id, appointment_id, message, link)
-    values (new.user_id, new.id, lawyer_name || ' rejected your appointment request.', '/dashboard/appointments');
+    values (new.user_id, new.id, lawyer_name || ' rejected your appointment request.'
+            || coalesce(' Reason: ' || new.reject_reason, ''), '/dashboard/appointments');
 
   elsif new.status = 'completed' then
     insert into notifications (user_id, appointment_id, message, link)
@@ -409,6 +553,24 @@ begin
   return new;
 end $function$
 ;"
+5,function,one_request_per_lawyer,"CREATE OR REPLACE FUNCTION public.one_request_per_lawyer()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  new.time_changed := false;   -- only answer_proposal sets this
+  if exists (
+    select 1 from appointments
+    where user_id = new.user_id and lawyer_id = new.lawyer_id
+      and (status = 'pending' or (status = 'accepted' and appointment_at > now()))
+  ) then
+    raise exception 'You already have an open appointment with this lawyer. See ""My appointments"".';
+  end if;
+  return new;
+end $function$
+;"
 5,function,propose_time,"CREATE OR REPLACE FUNCTION public.propose_time(p_id bigint, p_time timestamp with time zone)
  RETURNS void
  LANGUAGE plpgsql
@@ -426,11 +588,14 @@ begin
   if a.status not in ('pending', 'accepted') then
     raise exception 'Only pending or accepted appointments can get a new time.';
   end if;
+  if a.proposed_at is not null then
+    raise exception 'You already proposed a new time. Wait for the client to accept or decline it.';
+  end if;
   if p_time <= now() then
     raise exception 'Pick a time in the future.';
   end if;
   if not slot_is_free(a.lawyer_id, p_time, a.id) then
-    raise exception 'You already have an accepted appointment within 1 hour of this time.';
+    raise exception 'You already have an accepted appointment within 10 minutes of this time.';
   end if;
 
   perform set_config('insaf.reschedule', 'on', true);
@@ -440,6 +605,18 @@ begin
   select 'Adv. ' || full_name into lawyer_name from lawyer_directory where user_id = a.lawyer_id;
   insert into notifications (user_id, appointment_id, message, link)
   values (a.user_id, a.id, coalesce(lawyer_name, 'Your lawyer') || ' proposed a new time for your appointment.', '/dashboard/appointments');
+end $function$
+;"
+5,function,reset_reminders,"CREATE OR REPLACE FUNCTION public.reset_reminders()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+begin
+  if new.appointment_at is distinct from old.appointment_at then
+    new.reminder_24h_sent := false;
+    new.reminder_1h_sent := false;
+  end if;
+  return new;
 end $function$
 ;"
 5,function,set_reviewer_name,"CREATE OR REPLACE FUNCTION public.set_reviewer_name()
@@ -464,8 +641,8 @@ AS $function$
     select 1 from appointments
     where lawyer_id = p_lawyer and status = 'accepted'
       and id is distinct from p_skip              -- don't compare an appointment with itself
-      and appointment_at > p_time - interval '1 hour'
-      and appointment_at < p_time + interval '1 hour'
+      and appointment_at > p_time - interval '10 minutes'
+      and appointment_at < p_time + interval '10 minutes'
   )
 $function$
 ;"
@@ -493,13 +670,19 @@ end $function$
 6,trigger,appointments.appointment_hours,CREATE TRIGGER appointment_hours BEFORE INSERT ON public.appointments FOR EACH ROW EXECUTE FUNCTION check_lawyer_hours();
 6,trigger,appointments.appointment_lock,CREATE TRIGGER appointment_lock BEFORE UPDATE ON public.appointments FOR EACH ROW EXECUTE FUNCTION lock_appointment_columns();
 6,trigger,appointments.appointment_notify,CREATE TRIGGER appointment_notify AFTER INSERT OR UPDATE OF status ON public.appointments FOR EACH ROW EXECUTE FUNCTION notify_appointment();
+6,trigger,appointments.appointment_one_per_lawyer,CREATE TRIGGER appointment_one_per_lawyer BEFORE INSERT ON public.appointments FOR EACH ROW EXECUTE FUNCTION one_request_per_lawyer();
+6,trigger,appointments.appointment_reset_reminders,CREATE TRIGGER appointment_reset_reminders BEFORE UPDATE ON public.appointments FOR EACH ROW EXECUTE FUNCTION reset_reminders();
+6,trigger,lawyer_applications.lawyer_app_audit,CREATE TRIGGER lawyer_app_audit AFTER DELETE OR UPDATE ON public.lawyer_applications FOR EACH ROW EXECUTE FUNCTION log_admin_action();
 6,trigger,lawyer_directory.directory_lock,CREATE TRIGGER directory_lock BEFORE UPDATE ON public.lawyer_directory FOR EACH ROW EXECUTE FUNCTION lock_directory_columns();
 6,trigger,lawyer_directory.directory_sync,CREATE TRIGGER directory_sync AFTER UPDATE ON public.lawyer_directory FOR EACH ROW EXECUTE FUNCTION sync_application_from_directory();
+6,trigger,profiles.profile_block_audit,CREATE TRIGGER profile_block_audit AFTER UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION log_admin_action();
 6,trigger,profiles.profile_lock,CREATE TRIGGER profile_lock BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION lock_profile_columns();
 6,trigger,reviews.review_name,CREATE TRIGGER review_name BEFORE INSERT ON public.reviews FOR EACH ROW EXECUTE FUNCTION set_reviewer_name();
 6,trigger,reviews.review_set_name,CREATE TRIGGER review_set_name BEFORE INSERT ON public.reviews FOR EACH ROW EXECUTE FUNCTION set_reviewer_name();
 6,trigger,user_verifications.cnic_notify,CREATE TRIGGER cnic_notify AFTER UPDATE OF status ON public.user_verifications FOR EACH ROW EXECUTE FUNCTION notify_cnic();
+6,trigger,user_verifications.user_cnic_audit,CREATE TRIGGER user_cnic_audit AFTER UPDATE ON public.user_verifications FOR EACH ROW EXECUTE FUNCTION log_admin_action();
 6,trigger,users.on_auth_user_created,CREATE TRIGGER on_auth_user_created AFTER INSERT OR UPDATE OF email_confirmed_at ON auth.users FOR EACH ROW EXECUTE FUNCTION handle_new_user();
+7,rls,admin_audit_log,alter table public.admin_audit_log enable row level security;
 7,rls,admins,alter table public.admins enable row level security;
 7,rls,appointments,alter table public.appointments enable row level security;
 7,rls,lawyer_applications,alter table public.lawyer_applications enable row level security;
@@ -509,6 +692,9 @@ end $function$
 7,rls,profiles,alter table public.profiles enable row level security;
 7,rls,reviews,alter table public.reviews enable row level security;
 7,rls,user_verifications,alter table public.user_verifications enable row level security;
+8,policy,public.admin_audit_log.admins read audit log,"create policy ""admins read audit log"" on public.admin_audit_log as PERMISSIVE for SELECT to authenticated using ((EXISTS ( SELECT 1
+   FROM admins
+  WHERE (admins.user_id = auth.uid()))));"
 8,policy,public.admins.check own admin row,"create policy ""check own admin row"" on public.admins as PERMISSIVE for SELECT to authenticated using ((user_id = auth.uid()));"
 8,policy,public.appointments.book own appointment,"create policy ""book own appointment"" on public.appointments as PERMISSIVE for INSERT to authenticated with check (((user_id = auth.uid()) AND (status = 'pending'::text) AND (appointment_at > now()) AND (EXISTS ( SELECT 1
    FROM lawyer_directory d

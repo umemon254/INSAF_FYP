@@ -1,16 +1,3 @@
-"""
-INSAF legal dataset - cleaning script (FYP-I, Phase 4).
-
-Reads the law PDFs in raw/ (listed in sources.csv), cleans the text and splits it
-into one record per section, and adds the search words from keywords.csv. Writes:
-    data/legal_sections.jsonl   one JSON object per line (for the AI assistant in FYP-II)
-    data/legal_sections.csv     the same records, to open in Excel
-    data/cleaning_report.txt    what was removed and found for each law
-
-Run (inside insaf-dataset/):
-    pip install -r requirements.txt
-    python clean_dataset.py
-"""
 import csv, json, os, re
 from collections import Counter
 import pypdfium2

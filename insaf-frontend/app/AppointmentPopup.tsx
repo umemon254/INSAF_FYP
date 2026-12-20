@@ -28,6 +28,9 @@ export default function AppointmentPopup({ appt, title, email, onClose, children
           {appt.status === 'rejected' && appt.reject_reason && (
             <p className="ld-full"><small>Reason for rejecting</small>{appt.reject_reason}</p>
           )}
+          {appt.status === 'cancelled' && appt.cancel_reason && (
+            <p className="ld-full"><small>Reason for cancelling</small>{appt.cancel_reason}</p>
+          )}
         </div>
 
         {children}

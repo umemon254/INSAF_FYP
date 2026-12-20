@@ -6,10 +6,7 @@ import { supabase, logoutAndRedirect, pic, cleanName, nameOk, fileError } from '
 // small line icons for the settings rows (24x24 SVG paths)
 const ICONS = {
   invite: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M19 8v6 M22 11h-6',
-  bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 0 1-3.4 0',
-  moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
   lock: 'M5 11h14v10H5z M8 11V7a4 4 0 0 1 8 0v4',
-  globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18',
   help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3 M12 17h.01',
   info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 16v-4 M12 8h.01',
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9',
@@ -22,7 +19,6 @@ const Icon = ({ d }: { d: string }) => (
 export default function Settings() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
-  const [dark, setDark] = useState(false)
   const [msg, setMsg] = useState('')
   const [picture, setPicture] = useState('')           // saved picture path
   const [photo, setPhoto] = useState<File | null>(null) // new picture picked by the user
@@ -31,7 +27,6 @@ export default function Settings() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    setDark(document.documentElement.dataset.theme === 'dark')
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) return
       setEmail(data.user.email ?? '')
@@ -70,15 +65,6 @@ export default function Settings() {
     setPhoto(null)
     setSaveMsg('Saved.')
     window.dispatchEvent(new Event('profile-updated'))   // tells the Navbar to show the new name and picture
-  }
-
-  // theme is saved in this browser only (localStorage), ThemeLoader puts it back on every page
-  function toggleTheme() {
-    const next = !dark
-    setDark(next)
-    if (next) document.documentElement.dataset.theme = 'dark'
-    else delete document.documentElement.dataset.theme
-    try { localStorage.setItem('insaf-theme', next ? 'dark' : 'light') } catch {}
   }
 
   // phones open the share menu (WhatsApp etc.), computers copy the link
@@ -131,23 +117,6 @@ export default function Settings() {
           <span><b>Invite a friend</b><small>Share the INSAF link</small></span>
         </button>
         {msg && <p className="ld-msg ok">{msg}</p>}
-
-        <button type="button" className="st-row" onClick={toggleTheme}>
-          <Icon d={ICONS.moon} />
-          <span><b>Theme</b><small>{dark ? 'Dark' : 'Light'}</small></span>
-          <span className={dark ? 'st-switch on' : 'st-switch'} />
-        </button>
-
-        <Link href="/dashboard/notifications" className="st-row">
-          <Icon d={ICONS.bell} />
-          <span><b>Notifications</b><small>Appointment updates and reminders</small></span>
-        </Link>
-
-        <div className="st-row st-off">
-          <Icon d={ICONS.globe} />
-          <span><b>Language</b><small>English (Urdu coming later)</small></span>
-          <span className="lp-soon">Soon</span>
-        </div>
 
         <Link href="/forgot-password" className="st-row">
           <Icon d={ICONS.lock} />

@@ -804,3 +804,64 @@ html[data-theme=dark] img { filter: invert(1) hue-rotate(180deg); }
 
 /* "New time" tag after an appointment time that the client accepted from the lawyer */
 .new-time { margin-left: 6px; padding: 1px 8px; border-radius: 20px; background: #e6f4ea; color: #1e7a46; font-size: 11px; font-weight: 600; }
+
+/* lawyer profile: working hours, one row per day (Monday first), today highlighted */
+.wh-list { list-style: none; margin: 6px 0 14px; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.wh-list li { display: flex; justify-content: space-between; padding: 9px 14px; font-size: 14px; border-top: 1px solid var(--line); }
+.wh-list li:first-child { border-top: 0; }
+.wh-list li.today { background: #eef2f9; font-weight: 600; }
+.wh-list b { color: var(--blue); font-weight: 600; }
+.wh-list em { color: #9aa3b2; font-style: normal; }
+
+/* ---- UI upgrade ---- */
+/* buttons, inputs and dropdowns use the page font too (browsers give them their own font by default) */
+button, input, select, textarea { font-family: inherit; }
+
+/* top navbar: white bar with a soft shadow */
+.lp-nav { background: rgba(255, 255, 255, .92); border-bottom: 1px solid #e8ecf3; box-shadow: 0 2px 16px rgba(15, 37, 71, .06); }
+.lp-nav .lp-wrap { height: 72px; gap: 16px; }
+.lp-logo { font-size: 23px; letter-spacing: 1.5px; }
+.lp-logo img { width: 40px; height: 40px; box-shadow: 0 2px 8px rgba(26, 61, 109, .25); }
+
+/* middle menu: all items in one light rounded bar, every item the same font, size and height */
+.lp-nav .lp-menu { gap: 2px; padding: 4px; background: #f2f5fa; border: 1px solid #e6ebf3; border-radius: 12px; }
+.lp-menu > a, .lp-menu > .lp-drop > button {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; margin: 0; padding: 0 14px; border-radius: 9px;
+  background: none; color: #3a4456; font-size: 14.5px; font-weight: 500; line-height: 1; white-space: nowrap; transition: background .15s, color .15s, box-shadow .15s;
+}
+.lp-menu > a:hover, .lp-menu > .lp-drop > button:hover { background: #fff; color: var(--blue); box-shadow: 0 1px 4px rgba(15, 37, 71, .12); }
+.lp-menu .lp-soon { margin: 0; padding: 2px 7px; font-size: 11px; }
+
+/* right side: Join as Lawyer, Login and Sign up are all 40px high */
+.lp-links { gap: 8px; }
+.lp-links > a { display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: 10px; box-sizing: border-box; font-size: 14.5px; font-weight: 600; transition: background .15s, box-shadow .15s; }
+.lp-links > a:not(.lp-btn):not(.lp-outline):hover { background: #eef2f9; }
+.lp-links > .lp-outline { border: 1.5px solid #c9d5e8; }
+.lp-links > .lp-outline:hover { border-color: var(--blue); background: #f5f8fd; }
+.lp-links > .lp-btn { background: linear-gradient(135deg, #2a5496, #1a3d6d); box-shadow: 0 4px 12px rgba(26, 61, 109, .28); }
+.lp-links > .lp-btn:hover { box-shadow: 0 6px 16px rgba(26, 61, 109, .38); }
+.lp-drop > .lp-user { height: 44px; border: 1px solid #e6ebf3; }
+
+/* dropdown lists open with a small fade */
+@keyframes lp-fade { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.lp-drop-list { top: 46px; padding: 8px; border-color: #e6ebf3; animation: lp-fade .15s ease-out; }
+.lp-drop-list a, .lp-drop-list b, .lp-drop-soon { border-radius: 8px; padding-left: 12px; padding-right: 12px; }
+.lp-drop-right { top: 54px; }
+@media (max-width: 1100px) { .lp-menu > a, .lp-menu > .lp-drop > button { padding: 0 10px; font-size: 14px; } }
+
+/* home banner: soft dot pattern, text rises in when the page opens, trust points under the search */
+.lp-hero::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, .08) 1px, transparent 1px); background-size: 22px 22px;
+}
+.lp-hero > * { z-index: 1; }   /* text and scales stay above the dots */
+@keyframes lp-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.lp-hero > div { animation: lp-rise .6s ease-out; }
+.lp-trust { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 18px; font-size: 14px; opacity: .9; }
+.lp-trust span::before { content: "\2713"; margin-right: 7px; color: #f5b942; font-weight: 700; }
+
+/* cards a little softer */
+.lp-card { border: 1px solid #e6ebf3; border-top: 4px solid var(--blue); border-radius: 18px; }
+.lp-icon { background: linear-gradient(135deg, #eef2f9, #dce6f5); }
+.lp-steps li { border-color: #e6ebf3; border-radius: 18px; transition: transform .15s, box-shadow .15s; }
+.lp-steps li:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(26, 61, 109, .1); }

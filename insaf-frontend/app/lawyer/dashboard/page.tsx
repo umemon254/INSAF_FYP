@@ -8,10 +8,7 @@ import NotificationBell from '../../Notifications'
 import { supabase, pic, onlyDigits, logoutAndRedirect, QUALIFICATIONS, LICENSE_LEVELS, splitChoice, showDateTime, fileError, SPECIALIZATIONS, DAYS, appointmentEmail } from '@/lib/supabase'
 
 // sidebar items that are not built yet, they show a "Soon" tag
-const SOON_ITEMS = ['My Clients', 'My Cases', 'Messages', 'Video Consultations', 'AI Legal Assistant', 'Documents']
-
-// numbers from the reference dashboard that need tables we don't have yet
-const SOON_STATS = ['Active cases', 'Total clients']
+const SOON_ITEMS = ['Messages', 'Video Consultations', 'AI Legal Assistant', 'Documents']
 
 // days in the order a week is shown: Monday first (numbers are DAYS indexes)
 const WEEK = [1, 2, 3, 4, 5, 6, 0]
@@ -30,15 +27,15 @@ export default function LawyerDashboard() {
   const [city, setCity] = useState('')
   const [photo, setPhoto] = useState<File | null>(null)
   const [msg, setMsg] = useState('')
-  const [tab, setTab] = useState('dashboard')   // 'dashboard', 'appointments', 'availability', 'reviews' or 'profile'
+  const [tab, setTab] = useState('dashboard')   // 'dashboard', 'appointments', 'clients', 'cases', 'availability', 'reviews' or 'profile'
   const [menu, setMenu] = useState(false)       // sidebar open on phones
   const [appts, setAppts] = useState<any[]>([])
   const [clients, setClients] = useState<Record<string, any>>({})   // user id -> { full_name, email }
   const [apptMsg, setApptMsg] = useState('')
   const [open, setOpen] = useState<any>(null)   // appointment shown in the popup
   const [newTime, setNewTime] = useState('')     // new time the lawyer proposes in the popup
-  const [rejecting, setRejecting] = useState(false)   // true while the reject reason box is shown
-  const [rejectReason, setRejectReason] = useState('')
+  const [closing, setClosing] = useState('')   // 'rejected' or 'cancelled' while the reason box is shown
+  const [closeReason, setCloseReason] = useState('')
   // working hours: day number -> { on, start, end }
   const [hours, setHours] = useState<Record<number, { on: boolean, start: string, end: string }>>({})
   const [hasHours, setHasHours] = useState(false)   // true once the lawyer has saved hours
@@ -111,10 +108,11 @@ export default function LawyerDashboard() {
 
   async function setStatus(id: number, status: string) {
     setApptMsg('')
-    // rejecting needs a reason, which the client sees
-    const reject_reason = rejectReason.trim()
-    if (status === 'rejected' && !reject_reason) return setApptMsg('Please write a reason for rejecting.')
-    const change = status === 'rejected' ? { status, reject_reason } : { status }
+    // rejecting needs a reason; cancelling can have one. The client sees it.
+    const reason = closeReason.trim()
+    if (status === 'rejected' && !reason) return setApptMsg('Please write a reason for rejecting.')
+    const change = status === 'rejected' ? { status, reject_reason: reason }
+      : status === 'cancelled' ? { status, cancel_reason: reason || null } : { status }
     const r = await supabase.from('appointments').update(change).eq('id', id).select()
     // 23505 = same exact time, 42501 = blocked by the 10 minute rule in the database
     if (r.error?.code === '23505' || r.error?.code === '42501') return setApptMsg('You already have an accepted appointment within 10 minutes of this time.')
@@ -123,21 +121,21 @@ export default function LawyerDashboard() {
     if (status !== 'completed') appointmentEmail(id, status)   // email the client
     setAppts(appts.map(a => a.id === id ? { ...a, ...change } : a))
     if (open?.id === id) setOpen({ ...open, ...change })
-    setRejecting(false)
-    setRejectReason('')
+    setClosing('')
+    setCloseReason('')
   }
 
-  // Reject opens the popup with a box for the reason
-  function startReject(a: any) {
+  // Reject and Cancel open the popup with a box for the reason
+  function startClosing(a: any, status: string) {
     setApptMsg('')
     setOpen(a)
-    setRejecting(true)
+    setClosing(status)
   }
 
   function closePopup() {
     setOpen(null)
-    setRejecting(false)
-    setRejectReason('')
+    setClosing('')
+    setCloseReason('')
     setApptMsg('')
   }
 
@@ -193,6 +191,35 @@ export default function LawyerDashboard() {
   const pending = appts.filter(a => a.status === 'pending' && !isPast(a.appointment_at))
   const upcoming = appts.filter(a => a.status === 'accepted' && !isPast(a.appointment_at))
   const today = appts.filter(a => a.status === 'accepted' && isToday(a.appointment_at))
+  // upcoming after today, nearest first (appts are already sorted by date)
+  const later = upcoming.filter(a => !isToday(a.appointment_at))
+  // a case = an accepted or completed appointment; newest first
+  const cases = appts.filter(a => a.status === 'accepted' || a.status === 'completed').reverse()
+  // a client = someone with at least one completed appointment; newest first
+  const done = cases.filter(a => a.status === 'completed')
+  const clientIds = [...new Set(done.map(a => a.user_id))]
+  const casesOf = (id: string) => done.filter(a => a.user_id === id)
+
+  // one client in the My Clients list
+  const clientRow = (id: string) => {
+    const c = clients[id]
+    const list = casesOf(id)
+    return (
+      <div key={id} className="appt-row" onClick={() => setOpen(list[0])}>
+        <div className="appt-client">
+          {c?.picture_path
+            ? <img src={pic(c.picture_path)} alt="" className="avatar" />
+            : <span className="avatar">{(c?.full_name || 'C')[0].toUpperCase()}</span>}
+          <div>
+            <b>{c?.full_name || c?.email || 'Client'}</b>
+            <small>{c?.email}{list[0].phone ? ` · ${list[0].phone}` : ''}{list[0].city ? ` · ${list[0].city}` : ''}</small>
+            <small>{list.length} completed {list.length === 1 ? 'appointment' : 'appointments'} · Last: {showDateTime(list[0].appointment_at)}</small>
+            <p>{[...new Set(list.map(a => a.case_type))].join(', ')}</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
   // now in local time as "2026-12-12T14:53", so the new-time picker can't pick a past date or time
   const nowLocal = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 
@@ -201,9 +228,9 @@ export default function LawyerDashboard() {
     <div className="ap-actions" onClick={e => e.stopPropagation()}>
       {/* a pending request whose time has passed can only be rejected */}
       {a.status === 'pending' && !isPast(a.appointment_at) && <button onClick={() => setStatus(a.id, 'accepted')}>Accept</button>}
-      {a.status === 'pending' && <button className="ghost" onClick={() => startReject(a)}>Reject</button>}
+      {a.status === 'pending' && <button className="ghost" onClick={() => startClosing(a, 'rejected')}>Reject</button>}
       {a.status === 'accepted' && isPast(a.appointment_at) && <button onClick={() => setStatus(a.id, 'completed')}>Mark as completed</button>}
-      {a.status === 'accepted' && <button className="ghost" onClick={() => setStatus(a.id, 'cancelled')}>Cancel</button>}
+      {a.status === 'accepted' && <button className="ghost" onClick={() => startClosing(a, 'cancelled')}>Cancel</button>}
     </div>
   )
 
@@ -219,6 +246,7 @@ export default function LawyerDashboard() {
           <div>
           <b>{client?.full_name || client?.email || 'Client'}</b>
           <small>{showDateTime(a.appointment_at)}{a.time_changed && <span className="new-time">New time</span>} · {a.consultation_type}{client ? ` · ${client.email}` : ''}</small>
+          <small>Case type: {a.case_type}</small>
           {a.proposed_at && (a.status === 'pending' || a.status === 'accepted') && (
             <small>New time proposed: {showDateTime(a.proposed_at)} (waiting for the client)</small>
           )}
@@ -243,6 +271,8 @@ export default function LawyerDashboard() {
         <div className="side-links">
           <button className={tab === 'dashboard' ? 'on' : ''} onClick={() => { setTab('dashboard'); setMenu(false) }}>Dashboard</button>
           <button className={tab === 'appointments' ? 'on' : ''} onClick={() => { setTab('appointments'); setMenu(false) }}>Appointments</button>
+          <button className={tab === 'clients' ? 'on' : ''} onClick={() => { setTab('clients'); setMenu(false) }}>My Clients</button>
+          <button className={tab === 'cases' ? 'on' : ''} onClick={() => { setTab('cases'); setMenu(false) }}>My Cases</button>
           <button className={tab === 'availability' ? 'on' : ''} onClick={() => { setTab('availability'); setMenu(false) }}>Availability</button>
           <button className={tab === 'reviews' ? 'on' : ''} onClick={() => { setTab('reviews'); setMenu(false) }}>Reviews</button>
           {SOON_ITEMS.map(item => (
@@ -288,9 +318,8 @@ export default function LawyerDashboard() {
               <div className="stat"><small>Licence</small><b className="ldb-small">{me.license_level || '-'}</b></div>
               <div className="stat"><small>Total appointments</small><b>{appts.length}</b>All requests</div>
               <div className="stat"><small>Upcoming appointments</small><b>{upcoming.length}</b>Accepted</div>
-              {SOON_STATS.map(label => (
-                <div key={label} className="stat ldb-soon"><small>{label}</small><b>-</b><span className="lp-soon">Coming soon</span></div>
-              ))}
+              <div className="stat"><small>Active cases</small><b>{cases.filter(a => a.status === 'accepted').length}</b>Accepted</div>
+              <div className="stat"><small>Total clients</small><b>{clientIds.length}</b>Completed appointment</div>
             </div>
 
             <div className="ldb-grid">
@@ -298,6 +327,10 @@ export default function LawyerDashboard() {
                 <section className="ld-card ldb-panel">
                   <h3>Today&apos;s Appointments</h3>
                   {today.length ? today.map(apptRow) : <p className="ldb-empty">No appointments today.</p>}
+                </section>
+                <section className="ld-card ldb-panel">
+                  <h3>Upcoming Appointments</h3>
+                  {later.length ? later.slice(0, 5).map(apptRow) : <p className="ldb-empty">No upcoming appointments.</p>}
                 </section>
                 <section className="ld-card ldb-panel">
                   <h3>Pending Appointment Requests</h3>
@@ -316,7 +349,8 @@ export default function LawyerDashboard() {
                 </section>
                 <section className="ld-card ldb-panel">
                   <h3>Recent Clients</h3>
-                  <p className="ldb-empty">Coming soon.</p>
+                  {clientIds.length ? clientIds.slice(0, 3).map(clientRow) : <p className="ldb-empty">No clients yet.</p>}
+                  {clientIds.length > 3 && <button className="ldb-btn" onClick={() => setTab('clients')}>See all clients</button>}
                 </section>
               </div>
             </div>
@@ -330,6 +364,27 @@ export default function LawyerDashboard() {
               <p>All requests from users, oldest date first. Accept or reject new ones, and mark accepted ones as completed after the meeting.</p>
               {apptMsg && <p className="ld-msg">{apptMsg}</p>}
               {appts.length ? appts.map(apptRow) : <p className="ldb-empty">No appointment requests yet.</p>}
+            </section>
+          </>
+        )}
+
+        {tab === 'clients' && (
+          <>
+            <h1>My Clients</h1>
+            <section className="ld-card">
+              <p>Everyone who has a completed appointment with you, newest first. Click a client to open their latest one.</p>
+              {clientIds.length ? clientIds.map(clientRow) : <p className="ldb-empty">No clients yet.</p>}
+            </section>
+          </>
+        )}
+
+        {tab === 'cases' && (
+          <>
+            <h1>My Cases</h1>
+            <section className="ld-card">
+              <p>Every accepted appointment is an active case; a completed one is closed. Newest first.</p>
+              {apptMsg && <p className="ld-msg">{apptMsg}</p>}
+              {cases.length ? cases.map(apptRow) : <p className="ldb-empty">No cases yet.</p>}
             </section>
           </>
         )}
@@ -448,14 +503,19 @@ export default function LawyerDashboard() {
       {open && (
         <AppointmentPopup appt={open} onClose={closePopup}
           title={clients[open.user_id]?.full_name || 'Client'} email={clients[open.user_id]?.email}>
-          {rejecting && open.status === 'pending' ? (
+          {(closing === 'rejected' && open.status === 'pending') || (closing === 'cancelled' && open.status === 'accepted') ? (
             <div className="book-form">
-              <label className="ld-label">Reason for rejecting <span className="req">*</span>
-                <input maxLength={300} placeholder="The client will see this reason" value={rejectReason}
-                  onChange={e => setRejectReason(e.target.value)} />
-              </label>
-              <button onClick={() => setStatus(open.id, 'rejected')}>Reject request</button>
-              <button className="ghost" onClick={() => { setRejecting(false); setApptMsg('') }}>Back</button>
+              {closing === 'rejected'
+                ? <label className="ld-label">Reason for rejecting <span className="req">*</span>
+                    <input maxLength={300} placeholder="The client will see this reason" value={closeReason}
+                      onChange={e => setCloseReason(e.target.value)} />
+                  </label>
+                : <label className="ld-label">Reason for cancelling (optional)
+                    <input maxLength={300} placeholder="The client will see this reason" value={closeReason}
+                      onChange={e => setCloseReason(e.target.value)} />
+                  </label>}
+              <button onClick={() => setStatus(open.id, closing)}>{closing === 'rejected' ? 'Reject request' : 'Cancel appointment'}</button>
+              <button className="ghost" onClick={() => { setClosing(''); setApptMsg('') }}>Back</button>
               {apptMsg && <p className="ld-msg">{apptMsg}</p>}
             </div>
           ) : <>

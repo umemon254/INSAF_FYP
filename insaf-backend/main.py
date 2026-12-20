@@ -86,7 +86,7 @@ def notify(body: Body, authorization: str = Header(...)):
 PKT = timezone(timedelta(hours=5))   # Pakistan time (no daylight saving)
 
 def show_time(iso):
-    return datetime.fromisoformat(iso).astimezone(PKT).strftime("%a %d %b %Y, %I:%M %p")
+    return datetime.fromisoformat(iso).astimezone(PKT).strftime("%a %d/%m/%Y, %I:%M %p")   # "Mon 14/12/2026, 11:00 AM"
 
 def send_email(to, subject, text):
     m = EmailMessage()
@@ -107,7 +107,7 @@ def appointment_email(body: ApptBody, authorization: str = Header(...)):
         caller = get("/auth/v1/user", token)
         # Supabase rules only show an appointment to its own user and lawyer
         rows = get(f"/rest/v1/appointments?id=eq.{body.appointment_id}"
-                   "&select=user_id,lawyer_id,appointment_at,proposed_at,status,reject_reason", token)
+                   "&select=user_id,lawyer_id,appointment_at,proposed_at,status,reject_reason,cancel_reason", token)
         a = rows[0]
         user = get(f"/rest/v1/profiles?id=eq.{a['user_id']}&select=full_name,email", token)[0]
         lawyer = get(f"/rest/v1/lawyer_directory?user_id=eq.{a['lawyer_id']}&select=full_name,email", token)[0]
@@ -135,6 +135,8 @@ def appointment_email(body: ApptBody, authorization: str = Header(...)):
         who = user_name if by_user else lawyer_name
         subject = "INSAF: Appointment cancelled"
         text = f"{who} cancelled the appointment on {when}."
+        if not by_user and a["cancel_reason"]:
+            text += f"\nReason: {a['cancel_reason']}"
     elif ev == "proposed" and not by_user and a["proposed_at"]:
         to, subject = user, "INSAF: New time proposed for your appointment"
         text = (f"{lawyer_name} proposed a new time: {show_time(a['proposed_at'])}\n"

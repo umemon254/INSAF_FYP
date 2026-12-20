@@ -307,12 +307,23 @@ function Detail() {
                 </p>
               )}
 
-              <p className="ld-full">
+              {/* one row per day, Monday first; days without hours are closed; today is highlighted */}
+              <div className="ld-full">
                 <small>Working hours</small>
-                {hours.length
-                  ? hours.map(h => `${DAYS[h.day].slice(0, 3)} ${showTime(h.start_time)} - ${showTime(h.end_time)}`).join(' · ')
-                  : 'Not set yet'}
-              </p>
+                {hours.length ? (
+                  <ul className="wh-list">
+                    {[1, 2, 3, 4, 5, 6, 0].map(d => {
+                      const h = hours.find(x => x.day === d)
+                      return (
+                        <li key={d} className={d === new Date().getDay() ? 'today' : ''}>
+                          <span>{DAYS[d]}{d === new Date().getDay() && ' (today)'}</span>
+                          {h ? <b>{showTime(h.start_time)} – {showTime(h.end_time)}</b> : <em>Closed</em>}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                ) : <p>Not set yet</p>}
+              </div>
 
               {l.services && (
                 <p className="ld-full">

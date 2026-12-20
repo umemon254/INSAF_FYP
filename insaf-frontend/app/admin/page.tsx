@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabase, pic, logoutAndRedirect, SPECIALIZATIONS } from '@/lib/supabase'
+import { supabase, pic, logoutAndRedirect, SPECIALIZATIONS, DAYS, showDate, passwordError } from '@/lib/supabase'
 
 const apiBase = () =>
   window.location.hostname.endsWith('devtunnels.ms')
@@ -12,7 +12,7 @@ const apiBase = () =>
 
 const items = [['dashboard', 'Dashboard'], ['pending', 'Lawyer Requests'], ['approved', 'Approved'],
                ['rejected', 'Rejected'], ['blocked', 'Blocked'], ['cnic', 'User CNIC'], ['users', 'Users'],
-               ['audit', 'Audit Log']]
+               ['audit', 'Audit Log'], ['settings', 'Settings']]
 
 const STATUS_COLORS = [['pending', '#f0a030'], ['approved', '#2e9e5b'], ['rejected', '#d9534f'], ['blocked', '#78909c']]
 
@@ -31,6 +31,11 @@ export default function Admin() {
   const [blockReason, setBlockReason] = useState('')
   const [today, setToday] = useState('')
   const [me, setMe] = useState('')   // the admin's own id, so they can't block themselves
+  // Settings tab: change password (the current password must be correct first)
+  const [oldPw, setOldPw] = useState('')
+  const [newPw, setNewPw] = useState('')
+  const [newPw2, setNewPw2] = useState('')
+  const [pwMsg, setPwMsg] = useState('')
 
   async function load() {
     const { data: { user } } = await supabase.auth.getUser()
@@ -74,7 +79,7 @@ export default function Admin() {
   }
   useEffect(() => {
     load()
-    setToday(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))
+    setToday(`${DAYS[new Date().getDay()]}, ${showDate(new Date().toISOString())}`)   // "Monday, 14/12/2026"
   }, [])
 
   async function notify(id: string) {
@@ -167,6 +172,24 @@ export default function Admin() {
     const r = await supabase.from('profiles').update({ blocked }).eq('id', u.id).select()
     if (r.error || !r.data?.length) return alert(r.error?.message ?? 'Not saved. Run block_users.sql first.')
     load()
+  }
+
+  // check the current password by logging in with it (Supabase checks it), then save the new one
+  async function changePassword() {
+    setPwMsg('')
+    if (!oldPw) return setPwMsg('Enter your current password.')
+    if (passwordError(newPw)) return setPwMsg(passwordError(newPw))
+    if (newPw !== newPw2) return setPwMsg('The new passwords do not match.')
+    if (newPw === oldPw) return setPwMsg('The new password must be different from the current one.')
+    setBusy(true)
+    const { data: { user } } = await supabase.auth.getUser()
+    const check = await supabase.auth.signInWithPassword({ email: user!.email!, password: oldPw })
+    if (check.error) { setBusy(false); return setPwMsg('Your current password is not correct.') }
+    const r = await supabase.auth.updateUser({ password: newPw })
+    setBusy(false)
+    if (r.error) return setPwMsg(r.error.message)
+    setOldPw(''); setNewPw(''); setNewPw2('')
+    setPwMsg('Password changed.')
   }
 
   async function remove(a: any) {
@@ -361,6 +384,26 @@ export default function Admin() {
               : <button className="ghost" onClick={() => setBlocked(u, true)}>Block</button>)}
           </div>
         ))}
+
+        {tab === 'settings' && (
+          <div className="ld-card">
+            <h2 style={{ marginTop: 0 }}>Change password</h2>
+            <label className="ld-label">Current password <span className="req">*</span>
+              <input type="password" value={oldPw} onChange={e => setOldPw(e.target.value)} />
+            </label>
+            <label className="ld-label">New password <span className="req">*</span>
+              <input type="password" value={newPw} onChange={e => setNewPw(e.target.value)} />
+            </label>
+            <label className="ld-label">Confirm new password <span className="req">*</span>
+              <input type="password" value={newPw2} onChange={e => setNewPw2(e.target.value)} />
+            </label>
+            <p className="ld-note">At least 8 characters, with at least 1 number and 1 symbol.</p>
+            {pwMsg && <p className={pwMsg === 'Password changed.' ? 'ld-msg ok' : 'ld-msg'}>{pwMsg}</p>}
+            <div className="ld-actions">
+              <button onClick={changePassword} disabled={busy}>{busy ? 'Checking...' : 'Change password'}</button>
+            </div>
+          </div>
+        )}
 
         {tab === 'audit' && logs.length === 0 && <p>No admin actions yet.</p>}
         {tab === 'audit' && logs.map(l => (

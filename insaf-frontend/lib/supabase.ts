@@ -57,8 +57,17 @@ export const fileError = (f: File, pdfOk = true) =>
   : f.size > 5 * 1024 * 1024 ? `${f.name} is bigger than 5 MB.`
   : ''
 
-export const showDateTime = (iso: string) =>
-  new Date(iso).toLocaleString('en-PK', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+// dates are shown as dd/mm/yyyy, for example "14/12/2026"
+export const showDate = (iso: string) => {
+  const d = new Date(iso)
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
+}
+
+// "Mon, 14/12/2026, 11:00 am"
+export const showDateTime = (iso: string) => {
+  const d = new Date(iso)
+  return `${DAYS[d.getDay()].slice(0, 3)}, ${showDate(iso)}, ${showTime(`${d.getHours()}:${d.getMinutes()}`)}`
+}
 
 // days for lawyer working hours (0 = Sunday, same numbers as JavaScript getDay)
 export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']

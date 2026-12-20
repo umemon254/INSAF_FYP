@@ -47,8 +47,43 @@ const starLabel = (n: number) => n === 5 ? '5 stars' : `${n}+ stars`
 const STEPS = [
   { title: 'Create a free account', text: 'Sign up with your email in under a minute.' },
   { title: 'Find the right lawyer', text: 'Look for a verified lawyer who handles your kind of case.' },
-  { title: 'Contact the lawyer', text: "Open the lawyer's profile and reach them by email or phone." },
+  { title: 'Book an appointment', text: "Book on the lawyer's profile. Their phone and email are shared once they accept." },
 ]
+
+// the INSAF scales in the banner (same drawing as insaf-logo.svg). As the page scrolls down the beam
+// tips (up to 14 degrees): the right pan goes down, the left pan goes up, and both keep hanging straight.
+function ScaleArt() {
+  const [tilt, setTilt] = useState(0)
+  useEffect(() => {
+    const onScroll = () => setTilt(Math.min(window.scrollY / 25, 14))
+    onScroll()
+    window.addEventListener('scroll', onScroll)
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  // the beam turns around its middle (60, 42); each end moves by (dx, dy), so each pan moves the same
+  const a = tilt * Math.PI / 180
+  const dx = 30 - 30 * Math.cos(a)
+  const dy = 30 * Math.sin(a)
+  return (
+    <svg className="lp-art" viewBox="0 0 120 120" role="img" aria-label="INSAF logo">
+      <defs>
+        <linearGradient id="lp-art-bg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#1f4a8a" />
+          <stop offset="1" stopColor="#3b6cb7" />
+        </linearGradient>
+      </defs>
+      <circle cx="60" cy="60" r="58" fill="url(#lp-art-bg)" />
+      <circle cx="60" cy="60" r="52" fill="none" stroke="#fff" strokeOpacity=".25" strokeWidth="1.5" />
+      <g fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="60" cy="28" r="3.5" />
+        <path d="M60 31.5V88M44 89h32" />
+        <path d="M30 42h60" transform={`rotate(${tilt} 60 42)`} />
+        <path d="M30 42 20 64h20zM20 64a10 6 0 0 0 20 0" transform={`translate(${dx} ${-dy})`} />
+        <path d="M90 42 80 64h20zM80 64a10 6 0 0 0 20 0" transform={`translate(${-dx} ${dy})`} />
+      </g>
+    </svg>
+  )
+}
 
 export default function LandingPage() {
   const [loggedIn, setLoggedIn] = useState(false)
@@ -190,8 +225,13 @@ export default function LandingPage() {
                 </div>
                 <button type="submit">Search</button>
               </form>
+              <div className="lp-trust">
+                <span>Lawyers verified by admin</span>
+                <span>Book appointments online</span>
+                <span>Law explained in simple words</span>
+              </div>
             </div>
-            <img className="lp-art" src="/insaf-logo.svg" alt="INSAF logo" />
+            <ScaleArt />
           </section>
         </div>
 

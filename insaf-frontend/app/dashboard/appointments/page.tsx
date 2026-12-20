@@ -8,6 +8,7 @@ import AppointmentPopup from '../../AppointmentPopup'
 export default function MyAppointments() {
   const [list, setList] = useState<any[] | null>(null)
   const [lawyerNames, setLawyerNames] = useState<Record<string, string>>({})
+  const [contacts, setContacts] = useState<Record<string, any>>({})   // lawyer id -> { phone, email }
   const [msg, setMsg] = useState('')
   const [open, setOpen] = useState<any>(null)   // appointment shown in the popup
   const [reviewed, setReviewed] = useState<number[]>([])   // ids of appointments this user already reviewed
@@ -30,10 +31,12 @@ export default function MyAppointments() {
     // appointments only keep the lawyer id, so get their names from the directory
     const ids = [...new Set(r.data.map(a => a.lawyer_id))]
     if (!ids.length) return
-    const d = await supabase.from('lawyer_directory').select('user_id, full_name').in('user_id', ids)
+    const d = await supabase.from('lawyer_directory').select('user_id, full_name, phone, email').in('user_id', ids)
     const names: Record<string, string> = {}
-    d.data?.forEach(l => { names[l.user_id] = l.full_name })
+    const found: Record<string, any> = {}
+    d.data?.forEach(l => { names[l.user_id] = l.full_name; found[l.user_id] = { phone: l.phone, email: l.email } })
     setLawyerNames(names)
+    setContacts(found)
   }
 
   useEffect(() => { load() }, [])
@@ -127,6 +130,15 @@ export default function MyAppointments() {
       {open && (
         <AppointmentPopup appt={open} onClose={() => setOpen(null)}
           title={lawyerNames[open.lawyer_id] ? `Adv. ${lawyerNames[open.lawyer_id]}` : 'Lawyer no longer listed'}>
+          {/* the lawyer's phone and email: only once the lawyer has accepted */}
+          {(open.status === 'accepted' || open.status === 'completed') && contacts[open.lawyer_id] ? (
+            <div className="appt-details">
+              <p><small>Lawyer phone</small>{contacts[open.lawyer_id].phone}</p>
+              <p><small>Lawyer email</small>{contacts[open.lawyer_id].email}</p>
+            </div>
+          ) : open.status === 'pending' && (
+            <p className="ld-note">The lawyer&apos;s phone and email will be shown here after they accept.</p>
+          )}
           {hasProposal(open) && (
             <>
               <p className="ld-msg ok">The lawyer proposed a new time: {showDateTime(open.proposed_at)}</p>

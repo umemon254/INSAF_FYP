@@ -1,10 +1,7 @@
 -- INSAF - full database structure (Supabase / PostgreSQL)
--- Made from the live database export of 2026-12-13.
---
--- Use: on a NEW, empty Supabase project: SQL Editor > New query > paste > Run.
--- Do NOT run this on the live database (the tables already exist there).
--- It creates the structure only (no users, appointments or other data).
--- Auth settings (email confirmation, SMTP) are set in the Supabase dashboard.
+-- Made from the live database on 23/12/2026.
+-- Use on a NEW, empty Supabase project only (SQL Editor > paste > Run). No data is included.
+-- pg_cron must be turned on first (Database > Extensions > pg_cron) for the last part.
 
 
 -- ============================================================
@@ -42,7 +39,8 @@ create table public.appointments (
   time_changed boolean default false not null,
   reject_reason text,
   reminder_24h_sent boolean default false not null,
-  reminder_1h_sent boolean default false not null
+  reminder_1h_sent boolean default false not null,
+  cancel_reason text
 );
 
 create table public.lawyer_applications (
@@ -131,139 +129,137 @@ create table public.user_verifications (
   city text
 );
 
-
 -- ============================================================
--- 2. Constraints (keys, checks, foreign keys)
+-- 2. Constraints
 -- ============================================================
 
-alter table admin_audit_log add constraint admin_audit_log_admin_id_fkey FOREIGN KEY (admin_id) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public.admin_audit_log add constraint admin_audit_log_pkey PRIMARY KEY (id);
 
-alter table admin_audit_log add constraint admin_audit_log_pkey PRIMARY KEY (id);
+alter table public.admins add constraint admins_pkey PRIMARY KEY (user_id);
 
-alter table admins add constraint admins_pkey PRIMARY KEY (user_id);
+alter table public.appointments add constraint appointments_pkey PRIMARY KEY (id);
 
-alter table admins add constraint admins_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public.lawyer_applications add constraint app_bar_unique UNIQUE (province, bar_council_id);
 
-alter table appointments add constraint appointments_lawyer_id_fkey FOREIGN KEY (lawyer_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public.lawyer_applications add constraint lawyer_applications_pkey PRIMARY KEY (user_id);
 
-alter table appointments add constraint appointments_pkey PRIMARY KEY (id);
+alter table public.lawyer_directory add constraint lawyer_directory_pkey PRIMARY KEY (user_id);
 
-alter table appointments add constraint appointments_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public.lawyer_hours add constraint lawyer_hours_pkey PRIMARY KEY (lawyer_id, day);
 
-alter table appointments add constraint appt_case_type CHECK (((case_type IS NULL) OR ((string_to_array(case_type, ', '::text) <@ ARRAY['Estate Planning'::text, 'Personal Injury'::text, 'Family'::text, 'Immigration'::text, 'Employment'::text, 'Civil Rights'::text, 'Criminal Defense'::text, 'Tax'::text, 'Real Estate'::text, 'Intellectual Property (IP)'::text, 'Corporate'::text, 'Other'::text]) AND ((cardinality(string_to_array(case_type, ', '::text)) >= 1) AND (cardinality(string_to_array(case_type, ', '::text)) <= 3)))));
+alter table public.notifications add constraint notifications_pkey PRIMARY KEY (id);
 
-alter table appointments add constraint appt_city_length CHECK ((char_length(city) <= 50));
+alter table public.profiles add constraint profiles_pkey PRIMARY KEY (id);
 
-alter table appointments add constraint appt_max_3_files CHECK ((COALESCE(array_length(evidence_paths, 1), 0) <= 3));
+alter table public.reviews add constraint reviews_appointment_id_key UNIQUE (appointment_id);
 
-alter table appointments add constraint appt_not_self CHECK ((user_id <> lawyer_id));
+alter table public.reviews add constraint reviews_pkey PRIMARY KEY (id);
 
-alter table appointments add constraint appt_phone_11 CHECK (((phone IS NULL) OR (phone ~ '^[0-9]{11}$'::text)));
+alter table public.user_verifications add constraint user_verifications_pkey PRIMARY KEY (user_id);
 
-alter table appointments add constraint appt_reason_length CHECK (((char_length(reason) >= 3) AND (char_length(reason) <= 300)));
+alter table public.appointments add constraint appt_cancel_reason CHECK ((char_length(cancel_reason) <= 300));
 
-alter table appointments add constraint appt_reject_reason CHECK ((char_length(reject_reason) <= 300));
+alter table public.appointments add constraint appt_case_type CHECK (((case_type IS NULL) OR ((string_to_array(case_type, ', '::text) <@ ARRAY['Estate Planning'::text, 'Personal Injury'::text, 'Family'::text, 'Immigration'::text, 'Employment'::text, 'Civil Rights'::text, 'Criminal Defense'::text, 'Harassment'::text, 'Tax'::text, 'Real Estate'::text, 'Intellectual Property (IP)'::text, 'Corporate'::text, 'Other'::text]) AND ((cardinality(string_to_array(case_type, ', '::text)) >= 1) AND (cardinality(string_to_array(case_type, ', '::text)) <= 3)))));
 
-alter table appointments add constraint appt_status CHECK ((status = ANY (ARRAY['pending'::text, 'accepted'::text, 'rejected'::text, 'cancelled'::text, 'completed'::text, 'expired'::text])));
+alter table public.appointments add constraint appt_city_length CHECK ((char_length(city) <= 50));
 
-alter table appointments add constraint appt_type CHECK ((consultation_type = ANY (ARRAY['In-person'::text, 'Phone call'::text])));
+alter table public.appointments add constraint appt_max_3_files CHECK ((COALESCE(array_length(evidence_paths, 1), 0) <= 3));
 
-alter table lawyer_applications add constraint app_bar_format CHECK ((bar_council_id ~ '^[A-Za-z0-9/-]{3,20}$'::text));
+alter table public.appointments add constraint appt_not_self CHECK ((user_id <> lawyer_id));
 
-alter table lawyer_applications add constraint app_bar_unique UNIQUE (province, bar_council_id);
+alter table public.appointments add constraint appt_phone_11 CHECK (((phone IS NULL) OR (phone ~ '^[0-9]{11}$'::text)));
 
-alter table lawyer_applications add constraint app_city_length CHECK (((city IS NULL) OR ((char_length(TRIM(BOTH FROM city)) >= 2) AND (char_length(TRIM(BOTH FROM city)) <= 50))));
+alter table public.appointments add constraint appt_reason_length CHECK (((char_length(reason) >= 3) AND (char_length(reason) <= 300)));
 
-alter table lawyer_applications add constraint app_cnic_format CHECK (((cnic IS NULL) OR (cnic ~ '^[0-9]{5}-[0-9]{7}-[0-9]$'::text)));
+alter table public.appointments add constraint appt_reject_reason CHECK ((char_length(reject_reason) <= 300));
 
-alter table lawyer_applications add constraint app_experience_range CHECK (((experience_years >= 0) AND (experience_years <= 60)));
+alter table public.appointments add constraint appt_status CHECK ((status = ANY (ARRAY['pending'::text, 'accepted'::text, 'rejected'::text, 'cancelled'::text, 'completed'::text, 'expired'::text])));
 
-alter table lawyer_applications add constraint app_license_length CHECK ((char_length(license_level) <= 100));
+alter table public.appointments add constraint appt_type CHECK ((consultation_type = ANY (ARRAY['In-person'::text, 'Phone call'::text])));
 
-alter table lawyer_applications add constraint app_name_letters CHECK ((full_name ~ '^[A-Za-z][A-Za-z .''-]{1,49}$'::text));
+alter table public.lawyer_applications add constraint app_bar_format CHECK ((bar_council_id ~ '^[A-Za-z0-9/-]{3,20}$'::text));
 
-alter table lawyer_applications add constraint app_phone_11 CHECK ((phone ~ '^[0-9]{11}$'::text));
+alter table public.lawyer_applications add constraint app_city_length CHECK (((city IS NULL) OR ((char_length(TRIM(BOTH FROM city)) >= 2) AND (char_length(TRIM(BOTH FROM city)) <= 50))));
 
-alter table lawyer_applications add constraint app_province_valid CHECK (((province IS NULL) OR (province = ANY (ARRAY['Punjab'::text, 'Sindh'::text, 'Khyber Pakhtunkhwa'::text, 'Balochistan'::text, 'Islamabad'::text, 'Gilgit-Baltistan'::text]))));
+alter table public.lawyer_applications add constraint app_cnic_format CHECK (((cnic IS NULL) OR (cnic ~ '^[0-9]{5}-[0-9]{7}-[0-9]$'::text)));
 
-alter table lawyer_applications add constraint app_qualification_length CHECK ((char_length(qualification) <= 100));
+alter table public.lawyer_applications add constraint app_experience_range CHECK (((experience_years >= 0) AND (experience_years <= 60)));
 
-alter table lawyer_applications add constraint app_services_length CHECK ((char_length(services) <= 300));
+alter table public.lawyer_applications add constraint app_license_length CHECK ((char_length(license_level) <= 100));
 
-alter table lawyer_applications add constraint lawyer_applications_pkey PRIMARY KEY (user_id);
+alter table public.lawyer_applications add constraint app_name_letters CHECK ((full_name ~ '^[A-Za-z][A-Za-z .''-]{1,49}$'::text));
 
-alter table lawyer_applications add constraint lawyer_applications_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'blocked'::text])));
+alter table public.lawyer_applications add constraint app_phone_11 CHECK ((phone ~ '^[0-9]{11}$'::text));
 
-alter table lawyer_applications add constraint lawyer_applications_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public.lawyer_applications add constraint app_province_valid CHECK (((province IS NULL) OR (province = ANY (ARRAY['Punjab'::text, 'Sindh'::text, 'Khyber Pakhtunkhwa'::text, 'Balochistan'::text, 'Islamabad'::text, 'Gilgit-Baltistan'::text]))));
 
-alter table lawyer_directory add constraint dir_city_length CHECK (((city IS NULL) OR ((char_length(TRIM(BOTH FROM city)) >= 2) AND (char_length(TRIM(BOTH FROM city)) <= 50))));
+alter table public.lawyer_applications add constraint app_qualification_length CHECK ((char_length(qualification) <= 100));
 
-alter table lawyer_directory add constraint dir_experience_range CHECK (((experience_years >= 0) AND (experience_years <= 60)));
+alter table public.lawyer_applications add constraint app_services_length CHECK ((char_length(services) <= 300));
 
-alter table lawyer_directory add constraint dir_follows_application FOREIGN KEY (user_id) REFERENCES lawyer_applications(user_id) ON DELETE CASCADE;
+alter table public.lawyer_applications add constraint lawyer_applications_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'blocked'::text])));
 
-alter table lawyer_directory add constraint dir_license_length CHECK ((char_length(license_level) <= 100));
+alter table public.lawyer_directory add constraint dir_city_length CHECK (((city IS NULL) OR ((char_length(TRIM(BOTH FROM city)) >= 2) AND (char_length(TRIM(BOTH FROM city)) <= 50))));
 
-alter table lawyer_directory add constraint dir_name_letters CHECK ((full_name ~ '^[A-Za-z][A-Za-z .''-]{1,49}$'::text));
+alter table public.lawyer_directory add constraint dir_experience_range CHECK (((experience_years >= 0) AND (experience_years <= 60)));
 
-alter table lawyer_directory add constraint dir_phone_11 CHECK ((phone ~ '^[0-9]{11}$'::text));
+alter table public.lawyer_directory add constraint dir_license_length CHECK ((char_length(license_level) <= 100));
 
-alter table lawyer_directory add constraint dir_qualification_length CHECK ((char_length(qualification) <= 100));
+alter table public.lawyer_directory add constraint dir_name_letters CHECK ((full_name ~ '^[A-Za-z][A-Za-z .''-]{1,49}$'::text));
 
-alter table lawyer_directory add constraint dir_services_length CHECK ((char_length(services) <= 300));
+alter table public.lawyer_directory add constraint dir_phone_11 CHECK ((phone ~ '^[0-9]{11}$'::text));
 
-alter table lawyer_directory add constraint lawyer_directory_pkey PRIMARY KEY (user_id);
+alter table public.lawyer_directory add constraint dir_qualification_length CHECK ((char_length(qualification) <= 100));
 
-alter table lawyer_directory add constraint lawyer_directory_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public.lawyer_directory add constraint dir_services_length CHECK ((char_length(services) <= 300));
 
-alter table lawyer_hours add constraint hours_day CHECK (((day >= 0) AND (day <= 6)));
+alter table public.lawyer_hours add constraint hours_day CHECK (((day >= 0) AND (day <= 6)));
 
-alter table lawyer_hours add constraint hours_order CHECK ((start_time < end_time));
+alter table public.lawyer_hours add constraint hours_order CHECK ((start_time < end_time));
 
-alter table lawyer_hours add constraint lawyer_hours_lawyer_id_fkey FOREIGN KEY (lawyer_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public.profiles add constraint profiles_name_not_empty CHECK ((length(TRIM(BOTH FROM full_name)) >= 2));
 
-alter table lawyer_hours add constraint lawyer_hours_pkey PRIMARY KEY (lawyer_id, day);
+alter table public.reviews add constraint review_comment_length CHECK (((comment IS NULL) OR (char_length(comment) <= 500)));
 
-alter table notifications add constraint notifications_appointment_id_fkey FOREIGN KEY (appointment_id) REFERENCES appointments(id) ON DELETE CASCADE;
+alter table public.reviews add constraint review_rating_1_to_5 CHECK (((rating >= 1) AND (rating <= 5)));
 
-alter table notifications add constraint notifications_pkey PRIMARY KEY (id);
+alter table public.user_verifications add constraint ver_city_length CHECK (((char_length(city) >= 2) AND (char_length(city) <= 50)));
 
-alter table notifications add constraint notifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public.user_verifications add constraint ver_cnic_format CHECK ((cnic ~ '^[0-9]{5}-[0-9]{7}-[0-9]$'::text));
 
-alter table profiles add constraint profiles_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public.user_verifications add constraint ver_phone_11 CHECK ((phone ~ '^[0-9]{11}$'::text));
 
-alter table profiles add constraint profiles_name_not_empty CHECK ((length(TRIM(BOTH FROM full_name)) >= 2));
+alter table public.user_verifications add constraint ver_status CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])));
 
-alter table profiles add constraint profiles_pkey PRIMARY KEY (id);
+alter table public.admin_audit_log add constraint admin_audit_log_admin_id_fkey FOREIGN KEY (admin_id) REFERENCES auth.users(id) ON DELETE SET NULL;
 
-alter table reviews add constraint review_comment_length CHECK (((comment IS NULL) OR (char_length(comment) <= 500)));
+alter table public.admins add constraint admins_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
-alter table reviews add constraint review_rating CHECK (((rating >= 1) AND (rating <= 5)));
+alter table public.appointments add constraint appointments_lawyer_id_fkey FOREIGN KEY (lawyer_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
-alter table reviews add constraint review_rating_1_to_5 CHECK (((rating >= 1) AND (rating <= 5)));
+alter table public.appointments add constraint appointments_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
-alter table reviews add constraint reviews_appointment_id_fkey FOREIGN KEY (appointment_id) REFERENCES appointments(id) ON DELETE CASCADE;
+alter table public.lawyer_applications add constraint lawyer_applications_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
-alter table reviews add constraint reviews_appointment_id_key UNIQUE (appointment_id);
+alter table public.lawyer_directory add constraint dir_follows_application FOREIGN KEY (user_id) REFERENCES lawyer_applications(user_id) ON DELETE CASCADE;
 
-alter table reviews add constraint reviews_lawyer_id_fkey FOREIGN KEY (lawyer_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public.lawyer_directory add constraint lawyer_directory_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
-alter table reviews add constraint reviews_pkey PRIMARY KEY (id);
+alter table public.lawyer_hours add constraint lawyer_hours_lawyer_id_fkey FOREIGN KEY (lawyer_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
-alter table reviews add constraint reviews_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public.notifications add constraint notifications_appointment_id_fkey FOREIGN KEY (appointment_id) REFERENCES appointments(id) ON DELETE CASCADE;
 
-alter table user_verifications add constraint user_verifications_pkey PRIMARY KEY (user_id);
+alter table public.notifications add constraint notifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
-alter table user_verifications add constraint user_verifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public.profiles add constraint profiles_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
-alter table user_verifications add constraint ver_city_length CHECK (((char_length(city) >= 2) AND (char_length(city) <= 50)));
+alter table public.reviews add constraint reviews_appointment_id_fkey FOREIGN KEY (appointment_id) REFERENCES appointments(id) ON DELETE CASCADE;
 
-alter table user_verifications add constraint ver_cnic_format CHECK ((cnic ~ '^[0-9]{5}-[0-9]{7}-[0-9]$'::text));
+alter table public.reviews add constraint reviews_lawyer_id_fkey FOREIGN KEY (lawyer_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
-alter table user_verifications add constraint ver_phone_11 CHECK ((phone ~ '^[0-9]{11}$'::text));
+alter table public.reviews add constraint reviews_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
-alter table user_verifications add constraint ver_status CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])));
-
+alter table public.user_verifications add constraint user_verifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 -- ============================================================
 -- 3. Indexes
@@ -277,9 +273,8 @@ CREATE INDEX notifications_by_user ON public.notifications USING btree (user_id,
 
 CREATE UNIQUE INDEX ver_cnic_unique ON public.user_verifications USING btree (cnic);
 
-
 -- ============================================================
--- 4. Functions
+-- 5. Functions
 -- ============================================================
 
 CREATE OR REPLACE FUNCTION public.answer_proposal(p_id bigint, p_accept boolean)
@@ -459,6 +454,21 @@ begin
 end $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.home_stats()
+ RETURNS json
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select json_build_object(
+    'lawyers', (select count(*) from lawyer_directory),
+    'cities',  (select count(distinct lower(trim(city))) from lawyer_directory where coalesce(trim(city), '') <> ''),
+    'reviews', (select count(*) from reviews),
+    'rating',  (select round(avg(rating)::numeric, 1) from reviews)
+  )
+$function$
+;
+
 CREATE OR REPLACE FUNCTION public.is_admin()
  RETURNS boolean
  LANGUAGE sql
@@ -494,6 +504,9 @@ begin
     end if;
   else
     new.reject_reason := old.reject_reason;
+  end if;
+  if not (new.status = 'cancelled' and old.status <> 'cancelled' and auth.uid() = old.lawyer_id) then
+    new.cancel_reason := old.cancel_reason;
   end if;
   return new;
 end $function$
@@ -642,7 +655,8 @@ begin
       values (new.lawyer_id, new.id, coalesce(user_name, 'A user') || ' cancelled their appointment.', '/lawyer/dashboard');
     else
       insert into notifications (user_id, appointment_id, message, link)
-      values (new.user_id, new.id, lawyer_name || ' cancelled your appointment.', '/dashboard/appointments');
+      values (new.user_id, new.id, lawyer_name || ' cancelled your appointment.'
+              || coalesce(' Reason: ' || nullif(trim(new.cancel_reason), ''), ''), '/dashboard/appointments');
     end if;
   end if;
 
@@ -790,9 +804,8 @@ begin
 end $function$
 ;
 
-
 -- ============================================================
--- 5. Triggers
+-- 6. Triggers
 -- ============================================================
 
 CREATE TRIGGER appointment_contact BEFORE INSERT ON public.appointments FOR EACH ROW EXECUTE FUNCTION copy_contact_to_appointment();
@@ -817,8 +830,6 @@ CREATE TRIGGER profile_block_audit AFTER UPDATE ON public.profiles FOR EACH ROW 
 
 CREATE TRIGGER profile_lock BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION lock_profile_columns();
 
-CREATE TRIGGER review_name BEFORE INSERT ON public.reviews FOR EACH ROW EXECUTE FUNCTION set_reviewer_name();
-
 CREATE TRIGGER review_set_name BEFORE INSERT ON public.reviews FOR EACH ROW EXECUTE FUNCTION set_reviewer_name();
 
 CREATE TRIGGER cnic_notify AFTER UPDATE OF status ON public.user_verifications FOR EACH ROW EXECUTE FUNCTION notify_cnic();
@@ -827,9 +838,8 @@ CREATE TRIGGER user_cnic_audit AFTER UPDATE ON public.user_verifications FOR EAC
 
 CREATE TRIGGER on_auth_user_created AFTER INSERT OR UPDATE OF email_confirmed_at ON auth.users FOR EACH ROW EXECUTE FUNCTION handle_new_user();
 
-
 -- ============================================================
--- 6. Row level security
+-- 7. Row level security
 -- ============================================================
 
 alter table public.admin_audit_log enable row level security;
@@ -852,9 +862,8 @@ alter table public.reviews enable row level security;
 
 alter table public.user_verifications enable row level security;
 
-
 -- ============================================================
--- 7. Policies
+-- 8. Policies
 -- ============================================================
 
 create policy "admins read audit log" on public.admin_audit_log as PERMISSIVE for SELECT to authenticated using ((EXISTS ( SELECT 1
@@ -951,9 +960,8 @@ create policy "user or lawyer reads evidence" on storage.objects as PERMISSIVE f
    FROM appointments a
   WHERE ((a.lawyer_id = auth.uid()) AND (objects.name = ANY (a.evidence_paths))))))));
 
-
 -- ============================================================
--- 8. Storage buckets
+-- 9. Storage buckets
 -- ============================================================
 
 insert into storage.buckets (id, name, public) values ('appointment-files', 'appointment-files', false);
@@ -962,9 +970,8 @@ insert into storage.buckets (id, name, public) values ('cnic-images', 'cnic-imag
 
 insert into storage.buckets (id, name, public) values ('lawyer-pictures', 'lawyer-pictures', true);
 
+-- ============================================================
+-- 10. Scheduled jobs
+-- ============================================================
 
--- ============================================================
--- 9. Scheduled job: every 5 minutes, pending requests whose time has passed become 'expired'
--- ============================================================
-create extension if not exists pg_cron;
 select cron.schedule('expire-old-requests', '*/5 * * * *', 'select public.expire_old_requests()');

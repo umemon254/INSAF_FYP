@@ -278,14 +278,10 @@ function Detail() {
           {/* Lawyer details and appointment booking */}
           <section className="ld-card profile-card">
             <div className="ld-grid">
+              {/* phone and email are hidden here; the user sees them in My appointments after the lawyer accepts */}
               <p>
-                <small>Email</small>
-                {l.email}
-              </p>
-
-              <p>
-                <small>Phone</small>
-                {l.phone}
+                <small>Contact</small>
+                Shared after the lawyer accepts your appointment
               </p>
 
               <p>

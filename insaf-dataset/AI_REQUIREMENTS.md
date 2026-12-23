@@ -1,16 +1,16 @@
 # INSAF Legal Dataset and AI Assistant Requirements (FYP-I, Phase 4)
-
+ 
 This file covers the FYP-I Phase 4 work from the proposal:
 - which Pakistani legal sources were chosen
 - how they are collected and cleaned
 - how the dataset is organised
 - what the AI Legal Assistant (built in FYP-II) needs from it
-
+ 
 ## 1. Legal sources (scope for FYP-I)
-
+ 
 | Law | Act no. | Version used | Area of law in INSAF | Part kept |
 |---|---|---|---|---|
-| Protection against Harassment of Women at the Workplace Act, 2010 | IV of 2010 | Amended up to Act V of 2022 (25 Jan 2022) | Employment | Whole Act + Schedule (Code of Conduct) |
+| Protection against Harassment of Women at the Workplace Act, 2010 | IV of 2010 | Amended up to Act V of 2022 (25 Jan 2022) | Harassment | Whole Act + Schedule (Code of Conduct) |
 | Prevention of Electronic Crimes Act, 2016 (PECA) | XL of 2016 | Amended up to Act XXXVII of 2023, Act XXV of 2024 and Act II of 2025 (Pakistan Code copy of 7 Feb 2025) | Criminal Defense | Whole Act (92 sections) |
 | Code of Criminal Procedure, 1898 | V of 1898 | Pakistan Code copy | Criminal Defense | Sections 22A (Justice of the Peace, e.g. when police refuse an FIR), 154 (FIR), 155 (non-cognizable cases), 497 and 498 (bail) |
 | Pakistan Penal Code, 1860 | XLV of 1860 | Amended up to 14 Dec 2023 (SJA copy) | Criminal Defense | Sections 354, 354A (assault on women), 489F (bounced cheque), 506 (threats), 509 (insulting modesty, sexual harassment) |
@@ -18,7 +18,7 @@ This file covers the FYP-I Phase 4 work from the proposal:
 | Dissolution of Muslim Marriages Act, 1939 (DMMA) | VIII of 1939 | Pakistan Code copy of 29 May 2024 | Family | Whole Act (5 sections: grounds on which a wife can get a divorce) |
 | Family Courts Act, 1964 | W.P. Act XXXV of 1964 | Federal copy updated till 17 Jan 2025 | Family | Whole Act (32 sections) + Schedule (list of family cases) |
 | Guardians and Wards Act, 1890 (GWA) | VIII of 1890 | Pakistan Code copy (printed Feb 2025) | Family | Sections 7, 9, 12, 17, 19, 24, 25 (guardianship and child custody) |
-
+ 
 - **Copies used:**
   - Harassment Act: the Gazette of Pakistan copy with the 2022 amendments marked in brackets and footnotes (FOSPAH).
   - PECA and CrPC: the official copies from The Pakistan Code (pakistancode.gov.pk), with each amendment written into the text and marked in brackets and footnotes.
@@ -34,9 +34,9 @@ This file covers the FYP-I Phase 4 work from the proposal:
   - bail
   - the punishment for harassment, threats and bounced cheques
   - family problems: talaq, khula, maintenance (nan nafqa), haq mehr, second marriage, nikah registration and child custody
-
+ 
 ## 2. Collection and cleaning (`clean_dataset.py`)
-
+ 
 1. **Collect:** the PDFs are downloaded by hand from `source_url` into `raw/`, using the file names in `sources.csv`.
 2. **Extract:** the text of every page is read with pypdfium2. (pdfplumber was tried first but broke words in these PDFs, for example "Auth ority" and "sub section".)
 3. **Clean.** Removed:
@@ -70,14 +70,14 @@ This file covers the FYP-I Phase 4 work from the proposal:
    - sections found (first, last and the full list)
    - how many sections have keywords, and which have none yet
    - warnings: a missing file, a scanned PDF with no text, a section number found twice, a requested section not found, or an id in `keywords.csv` that matches no section
-
+ 
 ## 3. Dataset organisation and metadata
-
+ 
 - **Outputs:**
   - `data/legal_sections.jsonl`: one record per line, used by the AI assistant
   - `data/legal_sections.csv`: the same records, to open in Excel
 - **Fields in each record:**
-
+ 
 | Field | Example | Used for |
 |---|---|---|
 | id | `peca_2016-s26A` | Unique key, citation link |
@@ -90,31 +90,31 @@ This file covers the FYP-I Phase 4 work from the proposal:
 | text | cleaned section text | Retrieval and the answer source |
 | char_count | 1840 | Deciding whether a section must be split into smaller chunks |
 | source_org, source_url | The Pakistan Code, link | Traceability |
-
+ 
 ## 4. AI Legal Assistant requirements (for FYP-II)
-
+ 
 **Users and questions**
 - Citizens with no legal background ask questions in English or Roman Urdu.
   - For example: "office mein harassment ho rahi hai, complaint kahan karun?"
 - The assistant answers in the same language, in simple words.
-
+ 
 **Retrieval (RAG)**, following the proposal:
 - **Chunks:** one chunk per section. A section longer than about 1,500 characters is split at its sub-sections `(1)`, `(2)` ... and each piece keeps the same metadata.
 - **What is searched:** for every chunk, the embedded text is `short_name + section + title + keywords + text`. The keywords let everyday and Roman Urdu questions find the right section, because the law itself uses formal words ("dishonestly issues a cheque", not "cheque bounce").
 - **Embeddings and storage:** embeddings come from text-embedding-3-small and are stored in Supabase pgvector, together with the metadata fields above.
 - **Roman Urdu:** a Roman Urdu question is first rewritten into English legal terms (for example "FIR darj karwana" becomes "register FIR, information in cognizable case"), then searched.
 - **Context:** the top 3–5 sections go to the model as the only allowed source.
-
+ 
 **Answer rules**
 1. Every answer cites the law and section it relies on, for example "(PECA 2016, s. 24)", and shows `amended_up_to`.
 2. The assistant answers only from the retrieved sections. If nothing relevant is found, it says the topic is outside its current sources and does not guess.
 3. Every answer ends with a short note: this is general legal information, not legal advice.
 4. The answer suggests INSAF lawyers whose specialization matches the `area_of_law` of the cited sections.
 5. The assistant must not invent section numbers, punishments or deadlines. Only text from the dataset may be quoted.
-
+ 
 **Privacy**
 - Questions may contain personal details. They are not stored with the user's name unless the user chooses to save the chat.
-
+ 
 **Keeping it current**
 - When a law is amended:
   1. Download the new copy.
@@ -123,11 +123,11 @@ This file covers the FYP-I Phase 4 work from the proposal:
   4. Check the report: new sections show under "no keywords yet". Add their rows to `keywords.csv` and run the script again.
   5. Re-embed only that law.
 - PECA's 2025 amendment is being challenged in court, so its status should be re-checked before the final evaluation.
-
+ 
 ## 5. Test questions (to evaluate the assistant in FYP-II)
-
+ 
 The expected sections below are the likely answers. Check each one against `legal_sections.csv` after the cleaning run.
-
+ 
 | # | Question (as a user may type it) | Expected source |
 |---|---|---|
 | 1 | What counts as harassment at the workplace? | Harassment Act 2010, s. 2 (definitions) |

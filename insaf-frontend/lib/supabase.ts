@@ -41,7 +41,7 @@ export const CONSULTATION_TYPES = ['In-person', 'Phone call']
 // lawyer dashboard, admin chart and booking). Same names as "Areas of law".
 export const SPECIALIZATIONS = [
   'Estate Planning', 'Personal Injury', 'Family', 'Immigration',
-  'Employment', 'Civil Rights', 'Criminal Defense', 'Tax',
+  'Employment', 'Civil Rights', 'Criminal Defense', 'Harassment', 'Tax',
   'Real Estate', 'Intellectual Property (IP)', 'Corporate',
 ]
 

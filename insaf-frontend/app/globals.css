@@ -865,3 +865,182 @@ button, input, select, textarea { font-family: inherit; }
 .lp-icon { background: linear-gradient(135deg, #eef2f9, #dce6f5); }
 .lp-steps li { border-color: #e6ebf3; border-radius: 18px; transition: transform .15s, box-shadow .15s; }
 .lp-steps li:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(26, 61, 109, .1); }
+
+/* ---- home page: more inviting ---- */
+/* small label above the banner heading */
+.lp-eyebrow {
+  display: inline-block; margin-bottom: 16px; padding: 6px 14px; border-radius: 30px; font-size: 13px; font-weight: 600; letter-spacing: .3px;
+  background: rgba(245, 185, 66, .15); color: #f5b942; border: 1px solid rgba(245, 185, 66, .35);
+}
+/* gold Search button stands out on the blue banner */
+.lp-hero-search button { background: #f5b942; color: #1a1a1a; }
+.lp-hero-search button:hover { background: #e8a92c; }
+/* one-click popular searches */
+.lp-popular { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; font-size: 14px; }
+.lp-popular > span { opacity: .8; }
+.lp-popular button {
+  width: auto; margin: 0; padding: 6px 14px; border-radius: 30px; font-size: 13px; font-weight: 500;
+  background: rgba(255, 255, 255, .1); color: #fff; border: 1px solid rgba(255, 255, 255, .25);
+}
+.lp-popular button:hover { background: #fff; color: var(--blue); }
+
+/* fade in while scrolling (cards one after another). An animation, not a transition, so the
+   hover lift of the cards stays quick */
+.lp-reveal { opacity: 0; }
+.lp-reveal.lp-show { opacity: 1; animation: lp-rise .7s ease-out backwards; }
+.lp-cards .lp-reveal:nth-child(2), .lp-steps .lp-reveal:nth-child(2) { animation-delay: .12s; }
+.lp-cards .lp-reveal:nth-child(3), .lp-steps .lp-reveal:nth-child(3) { animation-delay: .24s; }
+@media (prefers-reduced-motion: reduce) { .lp-reveal { opacity: 1; } .lp-reveal.lp-show { animation: none; } }
+
+/* "Need legal help?" band before the footer */
+.lp-cta {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; margin: 8px 0 56px; padding: 40px 48px;
+  border-radius: 24px; color: #fff; background: linear-gradient(110deg, #0f2547, #1a3d6d 55%, #3b6cb7); box-shadow: 0 20px 50px rgba(15, 37, 71, .22);
+}
+.lp-cta h2 { margin: 0 0 6px; color: #fff; font-size: 28px; }
+.lp-cta p { margin: 0; opacity: .9; }
+.lp-cta-btn { padding: 14px 28px; border-radius: 12px; background: #f5b942; color: #1a1a1a !important; font-weight: 700; text-decoration: none; transition: transform .15s, box-shadow .15s; }
+.lp-cta-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 0, 0, .25); }
+
+/* footer in 3 columns */
+.lp-footer { margin-top: 0; }
+.lp-footer-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 32px; }
+.lp-footer-grid > div:first-child p:last-child { max-width: 420px; }
+.lp-footer-grid b { display: block; margin-bottom: 10px; color: #fff; }
+.lp-footer-grid a { display: block; margin: 6px 0; color: #cfd8e8; text-decoration: none; }
+.lp-footer-grid a:hover { color: #f5b942; }
+.lp-footer-bottom { margin-top: 24px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .12); font-size: 13px; opacity: .8; }
+@media (max-width: 700px) {
+  .lp-footer-grid { grid-template-columns: 1fr; gap: 18px; }
+  .lp-cta { padding: 28px 22px; }
+}
+
+/* ======== 40: home redesign (fonts, fresher colours, light banner, numbers, top rated) ======== */
+/* fonts from app/layout.tsx: Inter for text, Poppins for headings (whole app) */
+body { font-family: var(--font-body), system-ui, sans-serif; }
+h1, h2, h3, .lp-logo, .lp-footer-logo, .auth-brand, .side h3 { font-family: var(--font-head), var(--font-body), system-ui, sans-serif; letter-spacing: -.2px; }
+
+/* home colours: navy text, brighter blue for actions, gold only for stars and small details */
+.landing { --ink: #0f2547; --accent: #2563eb; --accent-dark: #1d4ed8; --soft: #eff4ff; color: #334155; }
+.landing h2, .landing h3 { color: var(--ink); }
+
+/* navbar: plain items (no grey box), same height, blue on hover; Join as Lawyer as a blue text link */
+.lp-nav { background: rgba(255, 255, 255, .95); box-shadow: 0 1px 0 #e8edf5; }
+.lp-logo { color: var(--ink); font-weight: 700; }
+.lp-nav .lp-menu { gap: 4px; padding: 0; background: none; border: 0; }
+.lp-menu > a, .lp-menu > .lp-drop > button { height: 40px; padding: 0 14px; color: #334155; font-size: 15px; font-weight: 500; border-radius: 10px; }
+.lp-menu > a:hover, .lp-menu > .lp-drop > button:hover { background: var(--soft); color: var(--accent); box-shadow: none; }
+.lp-links > a { height: 42px; font-size: 15px; }
+.lp-links > .lp-outline { border: 0; color: var(--accent); }
+.lp-links > .lp-outline:hover { background: var(--soft); }
+.lp-links > .lp-btn { padding: 0 22px; border-radius: 30px; background: var(--accent); box-shadow: 0 6px 16px rgba(37, 99, 235, .3); }
+.lp-links > .lp-btn:hover { background: var(--accent-dark); }
+.lp-drop > .lp-user { background: var(--soft); color: var(--ink); }
+.lp-drop-list a:hover { background: var(--soft); color: var(--accent); }
+
+/* banner: light and fresh instead of dark */
+.lp-hero {
+  color: var(--ink); border: 1px solid #e3ebfb; box-shadow: 0 24px 60px rgba(37, 99, 235, .08);
+  background: radial-gradient(circle at 85% 30%, #dbe7ff 0, transparent 45%), linear-gradient(135deg, #f3f7ff, #ffffff 55%, #fff8ec);
+}
+.lp-hero::before { display: none; }
+.lp-hero::after { background-image: radial-gradient(rgba(37, 99, 235, .07) 1px, transparent 1px); }
+.lp-hero h1 { color: var(--ink); font-size: 48px; font-weight: 700; line-height: 1.12; }
+.lp-hero h1 span { color: var(--accent); }
+.lp-hero p { color: #475569; opacity: 1; }
+.lp-eyebrow { background: #fff; color: var(--accent); border: 1px solid #d6e2fb; box-shadow: 0 2px 8px rgba(37, 99, 235, .08); }
+.lp-hero-search { border: 1px solid #dbe4f5; box-shadow: 0 12px 30px rgba(15, 37, 71, .1); }
+.lp-hero-search button { background: var(--accent); color: #fff; }
+.lp-hero-search button:hover { background: var(--accent-dark); }
+.lp-popular > span { color: #64748b; opacity: 1; }
+.lp-popular button { background: #fff; color: var(--ink); border: 1px solid #dbe4f5; }
+.lp-popular button:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+.lp-trust { color: #475569; opacity: 1; }
+.lp-trust span::before { color: #16a34a; }
+
+/* scales in a soft glowing circle, with small badges floating around it */
+.lp-art-wrap { position: relative; flex-shrink: 0; padding: 30px 40px; }
+.lp-art { box-shadow: 0 0 0 14px rgba(37, 99, 235, .08), 0 0 0 30px rgba(37, 99, 235, .05), 0 30px 60px rgba(37, 99, 235, .3); }
+@keyframes lp-float { 50% { transform: translateY(-8px); } }
+.lp-badge {
+  position: absolute; display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; border-radius: 30px;
+  background: #fff; color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap;
+  box-shadow: 0 10px 24px rgba(15, 37, 71, .12); animation: lp-float 4s ease-in-out infinite;
+}
+.lp-badge i { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; font-style: normal; font-size: 13px; }
+.lp-b1 { top: 18px; left: -10px; }
+.lp-b1 i { background: #dcfce7; color: #16a34a; }
+.lp-b2 { top: 70%; right: -26px; animation-delay: 1.3s; }
+.lp-b2 i { background: #fef3c7; color: #d97706; }
+.lp-b3 { bottom: 4px; left: -6px; animation-delay: 2.6s; }
+.lp-b3 i { background: var(--soft); }
+.lp-b3 svg { width: 14px; height: 14px; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; }
+@media (prefers-reduced-motion: reduce) { .lp-badge { animation: none; } }
+
+/* numbers strip under the banner */
+.lp-stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: -4px 0 8px; background: #fff; border: 1px solid #e3ebfb; border-radius: 18px; box-shadow: 0 10px 30px rgba(15, 37, 71, .06); }
+.lp-stats > div { padding: 22px 16px; text-align: center; }
+.lp-stats > div + div { border-left: 1px solid #edf1f8; }
+.lp-stats b { display: block; font-family: var(--font-head), sans-serif; font-size: 32px; font-weight: 700; color: var(--accent); line-height: 1.1; }
+.lp-stats b em { font-style: normal; color: #f5b942; font-size: 26px; margin-left: 2px; }
+.lp-stats span { color: #64748b; font-size: 14px; }
+
+/* sections and cards */
+.lp-section h2 { font-size: 32px; font-weight: 700; }
+.lp-section h2::after { background: var(--accent); }
+.lp-card { border: 1px solid #e6ebf3; border-radius: 20px; box-shadow: 0 6px 20px rgba(15, 37, 71, .05); }
+.lp-card h3 { color: var(--ink); }
+.lp-card a { color: var(--accent); }
+.lp-icon { background: var(--soft); border-radius: 16px; }
+.lp-grey { background: #f6f8fc; }
+.lp-area-icon { background: #fff; border: 1px solid #e3ebfb; box-shadow: 0 6px 16px rgba(15, 37, 71, .06); }
+.lp-area-icon svg { stroke: var(--accent); }
+.lp-areas button { color: var(--ink); }
+.lp-areas button.on .lp-area-icon { background: var(--accent); border-color: var(--accent); }
+.lp-num { background: linear-gradient(135deg, #3b82f6, var(--accent-dark)); }
+.lp-steps li { box-shadow: 0 6px 20px rgba(15, 37, 71, .05); }
+.lp-steps h3 { color: var(--ink); }
+.lp-lawyer { border-color: #e6ebf3; border-radius: 20px; }
+.lp-lawyer b, .lp-results-title, .lp-view { color: var(--ink); }
+.lp-view { color: var(--accent); }
+.lp-tags span { background: var(--soft); color: var(--accent); }
+
+/* top rated lawyers + "What clients say" (logged in) */
+.lp-top { padding-top: 24px; }
+.lp-top .lp-lawyers { grid-template-columns: repeat(auto-fit, minmax(240px, 320px)); justify-content: center; }
+.lp-quotes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.lp-quotes blockquote { margin: 0; padding: 22px; background: var(--soft); border-radius: 18px; }
+.lp-quotes p { margin: 8px 0 12px; color: var(--ink); font-size: 15px; }
+.lp-quotes footer { color: #64748b; font-size: 13px; }
+
+/* last band: bright blue, white button */
+.lp-cta { background: linear-gradient(110deg, var(--accent-dark), var(--accent) 55%, #3b82f6); box-shadow: 0 20px 50px rgba(37, 99, 235, .25); }
+.landing .lp-cta h2 { color: #fff; }
+.lp-cta-btn { background: #fff; color: var(--accent-dark) !important; }
+.lp-footer { background: #0b1a33; }
+
+@media (max-width: 900px) { .lp-stats { grid-template-columns: repeat(2, 1fr); } .lp-stats > div:nth-child(3) { border-left: 0; } .lp-stats > div:nth-child(n+3) { border-top: 1px solid #edf1f8; } }
+@media (max-width: 700px) { .lp-art-wrap { display: none; } .lp-hero h1 { font-size: 32px; } }
+
+/* ======== 43: navbar always fits the screen (no sideways scrolling) ======== */
+/* laptops up to 1400px wide: a little less space around the navbar items */
+@media (max-width: 1400px) {
+  .lp-menu > a, .lp-menu > .lp-drop > button { padding: 0 10px; }
+  .lp-links { gap: 4px; }
+  .lp-links > a { padding: 0 14px; }
+  .lp-links > .lp-btn { padding: 0 18px; }
+}
+/* smaller laptops: smaller menu text, and "Join as Lawyer" is hidden here
+   (it is still on the home page card "Join as a lawyer") */
+@media (max-width: 1250px) {
+  .lp-menu > a, .lp-menu > .lp-drop > button { padding: 0 8px; font-size: 14px; }
+  .lp-links > .lp-outline { display: none; }
+}
+/* small screens: the "Soon" badge is hidden and the gaps get smaller */
+@media (max-width: 1040px) {
+  .lp-menu .lp-soon { display: none; }
+  .lp-menu > a, .lp-menu > .lp-drop > button { padding: 0 6px; }
+  .lp-nav .lp-wrap { gap: 8px; }
+}
+/* tablets and phones: the menu is hidden (as before, now from 960px instead of 900px) */
+@media (max-width: 960px) { .lp-menu { display: none; } }

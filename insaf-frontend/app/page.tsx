@@ -13,6 +13,7 @@ const TYPE_ICONS: Record<string, string> = {
   'Employment Lawyer': 'M3 8h18v12H3z M9 8V5h6v3 M3 13h18',
   'Civil Rights Lawyer': 'M3 10v4h4l6 4V6l-6 4z M16 9a4 4 0 0 1 0 6 M19 6a8 8 0 0 1 0 12',
   'Criminal Defense Lawyer': 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4',
+  'Harassment Lawyer': 'M7 12V7a1.5 1.5 0 0 1 3 0v4 M10 11V5a1.5 1.5 0 0 1 3 0v6 M13 11V6a1.5 1.5 0 0 1 3 0v6 M16 12V9a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-7 7c-2.5 0-4-1-5.5-3L4 14a1.6 1.6 0 0 1 2.6-1.8L7 13',
   'Tax Lawyer': 'M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6 M9 16h3',
   'Real Estate Lawyer': 'M3 11l9-7 9 7 M5 10v10h14V10 M10 20v-6h4v6',
   'Intellectual Property (IP) Lawyer': 'M9 18h6 M10 21h4 M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z',

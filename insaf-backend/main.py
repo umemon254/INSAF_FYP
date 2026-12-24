@@ -10,14 +10,11 @@ URL = os.environ["SUPABASE_URL"]
 ANON = os.environ["SUPABASE_ANON_KEY"]
 GMAIL = os.environ["SMTP_USER"]
 GMAIL_PASS = os.environ["SMTP_PASS"]
-# secret key (Supabase > Project Settings > API Keys), only for the reminder emails. Never put it in the frontend.
 SERVICE = os.environ.get("SUPABASE_SERVICE_KEY", "")
 
 app = FastAPI()
 
-#work between request and response
-# allowed: the app on port 3000 of this computer or the local network,
-# or a VS Code dev tunnel of port 3000 (https://xxxx-3000.xxxx.devtunnels.ms)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=r"http://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+):3000"

@@ -244,7 +244,7 @@ export default function LandingPage() {
                 <span className="lp-icon">💬</span>
                 <h3>Ask the AI legal assistant</h3>
                 <p>Ask about your problem in simple words and get an easy explanation of the law that applies.</p>
-                <span className="lp-soon">Coming soon</span>
+                <Link href={loggedIn ? '/dashboard/assistant' : '/login'}>Ask a question &rarr;</Link>
               </div>
               <div className="lp-card" id="find">
                 <span className="lp-icon">🔍</span>

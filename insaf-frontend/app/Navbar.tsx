@@ -8,7 +8,7 @@ import NotificationBell from './Notifications'
 export const LAWYER_TYPES = SPECIALIZATIONS.map(s => `${s} Lawyer`)
 
 const SERVICES = [
-  ['/#ai', 'Ask the AI legal assistant'],
+  ['/dashboard/assistant', 'Ask the AI legal assistant'],
   ['/#areas', 'Find a verified lawyer'],
   ['/#join', 'Join as a lawyer'],
 ]
@@ -74,6 +74,7 @@ export default function Navbar({ onPickType }: { onPickType?: (type: string) => 
 
   const toggle = (name: string) => setMenu(menu === name ? '' : name)
   const joinHref = loggedIn ? '/lawyer/apply' : '/login?next=lawyer'
+  const aiHref = loggedIn ? '/dashboard/assistant' : '/login'   // AI assistant is for logged-in accounts
 
   return (
     <header className="lp-nav" ref={navRef}>
@@ -98,12 +99,12 @@ export default function Navbar({ onPickType }: { onPickType?: (type: string) => 
               <button type="button" onClick={() => toggle('services')}>Services ▾</button>
               {menu === 'services' && (
                 <div className="lp-drop-list">
-                  {SERVICES.map(([href, label]) => <a key={href} href={href} onClick={() => setMenu('')}>{label}</a>)}
+                  {SERVICES.map(([href, label]) => <a key={href} href={href === '/dashboard/assistant' ? aiHref : href} onClick={() => setMenu('')}>{label}</a>)}
                 </div>
               )}
             </div>
             <a href="/#areas">Areas of law</a>
-            <a href="/#ai">AI legal assistant <span className="lp-soon">Soon</span></a>
+            <Link href={aiHref}>AI legal assistant</Link>
             <div className="lp-drop">
               <button type="button" onClick={() => toggle('complaint')}>Lodge Complaint ▾</button>
               {menu === 'complaint' && (

@@ -1,4 +1,4 @@
-import os, json, smtplib, urllib.request, threading, time
+import os, json, smtplib, urllib.request, urllib.parse, threading, time
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 from email.message import EmailMessage
@@ -245,3 +245,141 @@ if SERVICE:
     threading.Thread(target=reminder_loop, daemon=True).start()
 else:
     print("Reminder emails are off: SUPABASE_SERVICE_KEY is not set.")
+
+
+# ---------- AI legal assistant (RAG): POST /ask ----------
+# 1. Groq rewrites the question (English or Roman Urdu) into English legal search words
+# 2. Gemini turns question + search words into an embedding (768 numbers)
+# 3. Supabase match_legal_chunks finds the 5 closest pieces of law (tables from tasks 49 + 50)
+# 4. Groq answers ONLY from those pieces, with citations like (PECA 2016, s. 24)
+# 5. INSAF lawyers whose specialization matches the law's area are suggested
+GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "")
+GROQ_KEY = os.environ.get("GROQ_API_KEY", "")
+GROQ_MODEL = os.environ.get("GROQ_MODEL", "")
+MIN_SIMILARITY = 0.5   # law pieces less similar than this are not used (checked again in task 53)
+NOTE = "This is general legal information, not legal advice. For your own case, please talk to a lawyer."
+NOT_COVERED = ("Sorry, I don't know the answer to this from INSAF's current legal sources. "
+               "Please talk to a lawyer about it.")
+
+REWRITE_PROMPT = ("You turn a person's legal question about Pakistan, written in English or Roman Urdu, into a short "
+                  "English search query that uses the words found in Pakistani laws. Example: 'FIR darj karwana' -> "
+                  "'register FIR, information of cognizable offence to officer in charge of police station'. "
+                  "Reply with the search query only.")
+CHECK_PROMPT = ("You check whether numbered Pakistani law sources answer a person's legal question. Reply YES only "
+                "if at least one source is written for exactly the person's situation: the same kind of problem "
+                "between the same kind of people (for example husband and wife, employee and employer). Reply NO if "
+                "the sources are about a different situation, or if the question is too short or unclear to know "
+                "the situation. Reply with YES or NO only.")
+ANSWER_PROMPT = ("You are the INSAF legal helper for ordinary people in Pakistan who know nothing about law. "
+                 "Follow these rules:\n"
+                 "1. Answer ONLY from the numbered law sources given to you. Do not use any other knowledge.\n"
+                 "2. If the sources do not clearly answer THIS question, reply with exactly NOT_COVERED and nothing "
+                 "else. Never use a section written for a different situation (for example an inheritance rule for "
+                 "a divorce or custody question). Do not guess.\n"
+                 "3. Never invent section numbers, punishments, time limits or amounts.\n"
+                 "4. Write very simply, like explaining to a friend: short sentences and everyday words. Reply in the "
+                 "SAME language as the question: English question -> English answer, Roman Urdu question -> easy "
+                 "everyday Roman Urdu (common English words like complaint, police, court, case are fine). Do not "
+                 "copy hard legal words from the law. If you must use one (for example Ombudsperson, FIR, bail), "
+                 "explain it in a few words the first time, like: Ombudsperson (a government officer who hears "
+                 "harassment complaints).\n"
+                 "5. Make it complete for this person: what they can do, where or to whom they go, the steps in "
+                 "order, and any time limit, punishment or right the sources give. Leave out details that do not "
+                 "help them.\n"
+                 "6. Format: first one short sentence that answers directly. Then up to 6 points, each on its own "
+                 "line starting with '- '. Make only a few key words bold like **this**. No headings, no tables, "
+                 "no nested lists.\n"
+                 "7. After each point, cite its law in short, like (PECA 2016, s. 24) or (Harassment Act 2010, "
+                 "Schedule): only the law name and the section number, no sub-section numbers.\n"
+                 "8. Keep it under 200 words. Do not add a disclaimer; the app adds it.")
+
+class Question(BaseModel):
+    question: str
+
+def post_json(url, data, headers):
+    headers = {**headers, "Content-Type": "application/json", "User-Agent": "insaf-backend"}
+    req = urllib.request.Request(url, data=json.dumps(data).encode(), headers=headers)
+    with urllib.request.urlopen(req) as r:
+        return json.load(r)
+
+def groq(system, text):
+    res = post_json("https://api.groq.com/openai/v1/chat/completions",
+                    {"model": GROQ_MODEL, "temperature": 0.2,
+                     "messages": [{"role": "system", "content": system}, {"role": "user", "content": text}]},
+                    {"Authorization": f"Bearer {GROQ_KEY}"})
+    return res["choices"][0]["message"]["content"].strip()
+
+def embed_question(text):
+    res = post_json("https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent",
+                    {"content": {"parts": [{"text": text}]}, "taskType": "RETRIEVAL_QUERY", "outputDimensionality": 768},
+                    {"x-goog-api-key": GEMINI_KEY})
+    values = res["embedding"]["values"]
+    size = sum(v * v for v in values) ** 0.5
+    return "[" + ",".join(str(v / size) for v in values) + "]"
+
+# steps 1-4 in one function, so test_rag.py (task 53) tests exactly what /ask does.
+# Returns the search words, the 5 closest pieces (before the cut-off), the pieces used and the answer.
+# "I don't know" = NOT_COVERED answer and no pieces used.
+def find_answer(q):
+    search = groq(REWRITE_PROMPT, q)
+    found = post_json(URL + "/rest/v1/rpc/match_legal_chunks",
+                      {"query_embedding": embed_question(q + "\n" + search), "match_count": 5},
+                      {"apikey": SERVICE, "Authorization": f"Bearer {SERVICE}"})
+    chunks = [c for c in found if c["similarity"] >= MIN_SIMILARITY]
+    covered = False
+    if chunks:
+        # "s. 8", but "Schedule" / "Preamble" (not "s. schedule")
+        text = "\n\n".join(f"[{i}] {c['short_name']}, "
+                            f"{'s. ' + c['section'] if c['section'][0].isdigit() else c['section'].capitalize()} "
+                            f"({c['title']}), amended up to {c['amended_up_to']}:\n{c['text']}"
+                            for i, c in enumerate(chunks, start=1))
+        # first a strict YES/NO check, so the AI does not stretch a law written for another situation
+        covered = groq(CHECK_PROMPT, f"Question: {q}\n\nLaw sources:\n{text}").upper().startswith("YES")
+    if covered:
+        answer = groq(ANSWER_PROMPT, f"Question: {q}\n\nLaw sources:\n{text}")
+        covered = not answer.upper().startswith("NOT_COVERED")
+    if not covered:
+        # "I don't know": no sources and no lawyers (the law found is for another kind of case)
+        return search, found, [], NOT_COVERED
+    return search, found, chunks, answer
+
+@app.post("/ask")
+def ask(body: Question, authorization: str = Header(...)):
+    q = body.question.strip()
+    if not 3 <= len(q) <= 500:
+        raise HTTPException(400, "Please write a question of 3 to 500 characters.")
+    if not (GEMINI_KEY and GROQ_KEY and GROQ_MODEL and SERVICE):
+        raise HTTPException(503, "The AI assistant is not set up on the server.")
+    try:
+        user = get("/auth/v1/user", authorization.replace("Bearer ", ""))   # logged-in users only
+    except Exception:
+        raise HTTPException(401, "Please log in again.")
+    db = {"apikey": SERVICE, "Authorization": f"Bearer {SERVICE}"}
+    try:
+        search, found, chunks, answer = find_answer(q)
+        lawyers = []
+        if chunks:
+            # lawyers for the area of law of the 2 best pieces
+            areas = list(dict.fromkeys(c["area_of_law"] for c in chunks[:2] if c["area_of_law"]))
+            if areas:
+                wanted = urllib.parse.quote("{" + ",".join(f'"{a}"' for a in areas) + "}")
+                lawyers = service(f"/rest/v1/lawyer_directory?specializations=ov.{wanted}&accepting_bookings=is.true"
+                                  "&select=user_id,full_name,city,specializations&limit=3")
+    except Exception as e:
+        # show which service failed (Groq, Gemini or Supabase) and its reply, never the keys
+        detail = e.read().decode(errors="replace")[:300] if isinstance(e, urllib.error.HTTPError) else ""
+        print("ASK FAILED:", e, getattr(e, "filename", ""), detail)
+        raise HTTPException(502, "The AI assistant could not answer right now. Please try again.")
+    sources, seen = [], set()
+    for c in chunks:
+        if c["section_id"] not in seen:
+            seen.add(c["section_id"])
+            sources.append({k: c[k] for k in ("short_name", "section", "title", "amended_up_to", "source_url")})
+    reply = {"answer": answer, "note": NOTE, "sources": sources, "lawyers": lawyers}
+    # save it in the user's history (table assistant_questions, task 52); if saving fails the answer is still shown
+    try:
+        post_json(URL + "/rest/v1/assistant_questions", {"user_id": user["id"], "question": q, **reply},
+                  {**db, "Prefer": "return=representation"})
+    except Exception as e:
+        print("HISTORY NOT SAVED:", e)
+    return reply

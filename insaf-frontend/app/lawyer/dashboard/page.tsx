@@ -8,7 +8,7 @@ import NotificationBell from '../../Notifications'
 import { supabase, pic, onlyDigits, logoutAndRedirect, QUALIFICATIONS, LICENSE_LEVELS, splitChoice, showDateTime, fileError, SPECIALIZATIONS, DAYS, appointmentEmail } from '@/lib/supabase'
 
 // sidebar items that are not built yet, they show a "Soon" tag
-const SOON_ITEMS = ['Messages', 'Video Consultations', 'AI Legal Assistant', 'Documents']
+const SOON_ITEMS = ['Messages', 'Video Consultations', 'Documents']
 
 // days in the order a week is shown: Monday first (numbers are DAYS indexes)
 const WEEK = [1, 2, 3, 4, 5, 6, 0]
@@ -275,6 +275,7 @@ export default function LawyerDashboard() {
           <button className={tab === 'cases' ? 'on' : ''} onClick={() => { setTab('cases'); setMenu(false) }}>My Cases</button>
           <button className={tab === 'availability' ? 'on' : ''} onClick={() => { setTab('availability'); setMenu(false) }}>Availability</button>
           <button className={tab === 'reviews' ? 'on' : ''} onClick={() => { setTab('reviews'); setMenu(false) }}>Reviews</button>
+          <Link href="/dashboard/assistant">AI Legal Assistant</Link>
           {SOON_ITEMS.map(item => (
             <button key={item} disabled className="side-soon">{item} <span className="lp-soon">Soon</span></button>
           ))}

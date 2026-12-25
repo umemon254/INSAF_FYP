@@ -7,7 +7,8 @@ const FAQS = [
   ['How do I change my name or picture?', 'Open Settings, change your name or add a picture, and click Save profile. The picture is optional. Lawyers: email the admin to change your name.'],
   ['I forgot my password.', 'Click "Forgot password?" on the login page. We send a code to your email, then you can set a new password.'],
   ['How do I book an appointment?', 'First verify your CNIC once from "Verify CNIC" in your menu. After the admin approves it, open a lawyer\'s profile and click "Book appointment". Fill in the date, time, type, case type, phone and a short reason. The lawyer accepts or rejects it, and you can see the status in "My appointments" in your menu.'],
-  ['Can I lodge a complaint?', 'Not yet. Complaints and the AI legal assistant are coming soon.'],
+  ['Can I lodge a complaint?', 'Not yet. Complaints are coming soon.'],
+  ['How do I use the AI legal assistant?', 'Open "AI legal assistant" in the top menu (lawyers: in the sidebar) and write your question in English or Roman Urdu. The answer shows the law sections it is based on. It is general legal information, not legal advice.'],
   ['Is INSAF legal advice?', 'No. INSAF gives general legal information. For your own case, please talk to a qualified lawyer.'],
   ['Is my data safe?', 'Your password is stored securely by Supabase. CNIC images are private and only the admin can open them.'],
 ]

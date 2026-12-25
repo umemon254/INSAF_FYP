@@ -1,7 +1,7 @@
 const FEATURES = [
   ['Verified lawyers directory', 'Find lawyers by area of law. Every lawyer is checked by our admin team before they are listed.', ''],
   ['Lawyer dashboard', 'Approved lawyers manage their own profile, specializations and services.', ''],
-  ['AI legal assistant', 'Ask a legal question in simple words and get an answer from Pakistani law, with sources.', 'Coming soon'],
+  ['AI legal assistant', 'Ask a legal question in simple words and get an answer from Pakistani law, with sources.', ''],
   ['Complaints and evidence', 'Lodge a complaint, upload evidence and track it with a Complaint ID.', 'Coming soon'],
 ]
 

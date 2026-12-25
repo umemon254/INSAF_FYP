@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Poppins } from "next/font/google";
 import "./globals.css";
+import AiButton from "./AiButton";
 
 // Inter for text, Poppins for headings. Next.js downloads them once and serves them with the app.
 const inter = Inter({ subsets: ["latin"], variable: "--font-body" });
@@ -16,6 +17,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable} ${poppins.variable}`}>
       <body>
         {children}
+        <AiButton />
       </body>
     </html>
   );
